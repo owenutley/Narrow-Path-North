@@ -1,30 +1,26 @@
-import { navigateTo, context, requestExpandedMode } from '@devvit/web/client';
+import { context, requestExpandedMode } from '@devvit/web/client';
 
-const docsLink = document.getElementById('docs-link') as HTMLDivElement;
-const playtestLink = document.getElementById('playtest-link') as HTMLDivElement;
-const discordLink = document.getElementById('discord-link') as HTMLDivElement;
-const startButton = document.getElementById('start-button') as HTMLButtonElement;
+export const initSplash = (): void => {
+  const playButton = document.getElementById('play-button');
+  if (playButton instanceof HTMLButtonElement) {
+    playButton.addEventListener('click', (event: MouseEvent) => {
+      requestExpandedMode(event, 'game');
+    });
+  }
 
-startButton.addEventListener('click', (e) => {
-  requestExpandedMode(e, 'game');
+  const userGreeting = document.getElementById('user-greeting');
+  if (userGreeting instanceof HTMLElement) {
+    try {
+      const username = context?.username;
+      if (typeof username === 'string' && username.length > 0) {
+        userGreeting.textContent = `Traveler: u/${username}`;
+      }
+    } catch {
+      // In local dev preview without Reddit context
+    }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initSplash();
 });
-
-docsLink.addEventListener('click', () => {
-  navigateTo('https://developers.reddit.com/docs');
-});
-
-playtestLink.addEventListener('click', () => {
-  navigateTo('https://www.reddit.com/r/Devvit');
-});
-
-discordLink.addEventListener('click', () => {
-  navigateTo('https://discord.com/invite/R7yu2wh9Qz');
-});
-
-const titleElement = document.getElementById('title') as HTMLHeadingElement;
-
-function init() {
-  titleElement.textContent = `Hey ${context.username ?? 'user'} 👋`;
-}
-
-init();

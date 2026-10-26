@@ -5,14 +5,26 @@ export class Boot extends Scene {
     super('Boot');
   }
 
-  preload() {
-    //  The Boot Scene is typically used to load in any assets you require for your Preloader, such as a game logo or background.
-    //  The smaller the file size of the assets, the better, as the Boot Scene itself has no preloader.
-
-    this.load.image('background', '../assets/bg.png');
+  preload(): void {
+    // Load castle background art for the menu and game scenes
+    this.load.image('castle_bg', '/castle.jpg');
+    this.load.on('loaderror', () => {
+      console.warn('Notice: Background image fallback active');
+    });
   }
 
-  create() {
-    this.scene.start('Preloader');
+  create(): void {
+    // Generate reusable visual elements programmatically
+    const gfx = this.make.graphics({ x: 0, y: 0 });
+
+    // Snowflake particle
+    if (!this.textures.exists('snowflake')) {
+      gfx.clear();
+      gfx.fillStyle(0xffffff, 0.9);
+      gfx.fillCircle(4, 4, 3);
+      gfx.generateTexture('snowflake', 8, 8);
+    }
+
+    this.scene.start('MainMenu');
   }
 }

@@ -1,32 +1,57 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="stylesheet" type="text/css" href="splash.css" />
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
-    <title>devvit</title>
+    <title>Narrow Path North</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" type="text/css" href="splash.css" />
   </head>
-  <body class="app">
-    <img class="snoo" src="/snoo.png" alt="Snoo" />
-    <div class="content">
-      <h1 class="title" id="title"></h1>
-      <p class="description">
-        Edit <span class="code">src/client/splash.ts</span> to get started.
-      </p>
-    </div>
-    <div>
-      <button class="start-button" id="start-button">Start</button>
-    </div>
-    <footer class="footer">
-      <div class="docs-link" tabindex="0" id="docs-link">Docs</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="playtest-link">r/Devvit</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="discord-link">Discord</div>
-    </footer>
+  <body class="splash-body">
+    <div class="ambient-glow" aria-hidden="true"></div>
+    <div class="frost-vignette" aria-hidden="true"></div>
+
+    <main class="splash-card">
+      <header class="header-section">
+        <div class="badge-row">
+          <span class="realm-badge">DEVVIT EXPEDITION</span>
+          <span class="user-greeting" id="user-greeting">Welcome, Traveler</span>
+        </div>
+        <h1 class="game-title">Narrow Path North</h1>
+        <p class="game-tagline">A treacherous mountain ascent toward the frostbound sanctuary.</p>
+      </header>
+
+      <div class="castle-frame-container">
+        <div class="castle-frame">
+          <img
+            class="castle-graphic"
+            src="/castle.jpg"
+            alt="Towering northern castle perched atop a snowy mountain peak under aurora skies"
+            id="castle-image"
+          />
+          <div class="frame-border-glow" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="cta-section">
+        <button class="play-button" id="play-button" type="button" aria-label="Play Narrow Path North">
+          <span class="button-halo" aria-hidden="true"></span>
+          <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v14l11-7-11-7z" />
+          </svg>
+          <span class="play-text">PLAY GAME</span>
+        </button>
+      </div>
+    </main>
+
     <script type="module" src="splash.ts" defer></script>
   </body>
 </html>

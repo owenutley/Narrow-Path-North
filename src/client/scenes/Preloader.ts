@@ -5,35 +5,65 @@ export class Preloader extends Scene {
     super('Preloader');
   }
 
-  init() {
-    //  We loaded this image in our Boot Scene, so we can display it here
-    this.add.image(512, 384, 'background');
+  init(): void {
+    const { width, height } = this.scale;
+    const progressBox = this.add.graphics();
+    const progressBar = this.add.graphics();
 
-    //  A simple progress bar. This is the outline of the bar.
-    this.add.rectangle(512, 384, 468, 32).setStrokeStyle(1, 0xffffff);
+    progressBox.fillStyle(0x060a12, 0.85);
+    progressBox.fillRoundedRect(width / 2 - 150, height / 2 - 10, 300, 20, 8);
 
-    //  This is the progress bar itself. It will increase in size from the left based on the % of progress.
-    const bar = this.add.rectangle(512 - 230, 384, 4, 28, 0xffffff);
-
-    //  Use the 'progress' event emitted by the LoaderPlugin to update the loading bar
-    this.load.on('progress', (progress: number) => {
-      //  Update the progress bar (our bar is 464px wide, so 100% = 464px)
-      bar.width = 4 + 460 * progress;
+    this.load.on('progress', (value: number) => {
+      progressBar.clear();
+      progressBar.fillStyle(0x38bdf8, 1);
+      progressBar.fillRoundedRect(width / 2 - 146, height / 2 - 6, 292 * value, 12, 6);
     });
   }
 
-  preload() {
-    //  Load the assets for the game - Replace with your own assets
-    this.load.setPath('../assets');
+  preload(): void {
+    // Generate reusable visual elements programmatically
+    const gfx = this.make.graphics({ x: 0, y: 0 });
 
-    this.load.image('logo', 'logo.png');
+    // Snowflake particle
+    gfx.clear();
+    gfx.fillStyle(0xffffff, 0.9);
+    gfx.fillCircle(4, 4, 3);
+    gfx.generateTexture('snowflake', 8, 8);
+
+    // Glowing node ring
+    gfx.clear();
+    gfx.lineStyle(3, 0x38bdf8, 0.9);
+    gfx.strokeCircle(24, 24, 20);
+    gfx.fillStyle(0x0284c7, 0.35);
+    gfx.fillCircle(24, 24, 18);
+    gfx.generateTexture('node_ring', 48, 48);
+
+    // Neutral node ring
+    gfx.clear();
+    gfx.lineStyle(3, 0x94a3b8, 0.8);
+    gfx.strokeCircle(24, 24, 20);
+    gfx.fillStyle(0x334155, 0.4);
+    gfx.fillCircle(24, 24, 18);
+    gfx.generateTexture('node_neutral', 48, 48);
+
+    // Enemy node ring
+    gfx.clear();
+    gfx.lineStyle(3, 0xef4444, 0.9);
+    gfx.strokeCircle(24, 24, 20);
+    gfx.fillStyle(0xb91c1c, 0.35);
+    gfx.fillCircle(24, 24, 18);
+    gfx.generateTexture('node_enemy', 48, 48);
+
+    // Unit particle
+    gfx.clear();
+    gfx.fillStyle(0x38bdf8, 1);
+    gfx.fillCircle(6, 6, 5);
+    gfx.lineStyle(1.5, 0xffffff, 0.8);
+    gfx.strokeCircle(6, 6, 5);
+    gfx.generateTexture('unit_dot', 12, 12);
   }
 
-  create() {
-    //  When all the assets have loaded, it's often worth creating global objects here that the rest of the game can use.
-    //  For example, you can define global animations here, so we can use them in other scenes.
-
-    //  Move to the MainMenu. You could also swap this for a Scene Transition, such as a camera fade.
+  create(): void {
     this.scene.start('MainMenu');
   }
 }
