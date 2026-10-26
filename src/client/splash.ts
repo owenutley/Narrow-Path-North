@@ -1,30 +1,44 @@
 import { navigateTo, context, requestExpandedMode } from '@devvit/web/client';
 
-const docsLink = document.getElementById('docs-link') as HTMLDivElement;
-const playtestLink = document.getElementById('playtest-link') as HTMLDivElement;
-const discordLink = document.getElementById('discord-link') as HTMLDivElement;
-const startButton = document.getElementById('start-button') as HTMLButtonElement;
+export const initSplash = (): void => {
+  const startButton = document.getElementById('start-button');
+  if (startButton instanceof HTMLButtonElement) {
+    startButton.addEventListener('click', (event: MouseEvent) => {
+      requestExpandedMode(event, 'game');
+    });
+  }
 
-startButton.addEventListener('click', (e) => {
-  requestExpandedMode(e, 'game');
+  const docsLink = document.getElementById('docs-link');
+  if (docsLink instanceof HTMLButtonElement) {
+    docsLink.addEventListener('click', () => {
+      navigateTo('https://developers.reddit.com/docs');
+    });
+  }
+
+  const playtestLink = document.getElementById('playtest-link');
+  if (playtestLink instanceof HTMLButtonElement) {
+    playtestLink.addEventListener('click', () => {
+      navigateTo('https://www.reddit.com/r/Devvit');
+    });
+  }
+
+  const discordLink = document.getElementById('discord-link');
+  if (discordLink instanceof HTMLButtonElement) {
+    discordLink.addEventListener('click', () => {
+      navigateTo('https://discord.com/invite/R7yu2wh9Qz');
+    });
+  }
+
+  const greetingElement = document.getElementById('user-greeting');
+  if (greetingElement instanceof HTMLElement) {
+    const username = context?.username;
+    if (typeof username === 'string' && username.length > 0) {
+      greetingElement.textContent = `Commander: u/${username}`;
+    }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  initSplash();
 });
 
-docsLink.addEventListener('click', () => {
-  navigateTo('https://developers.reddit.com/docs');
-});
-
-playtestLink.addEventListener('click', () => {
-  navigateTo('https://www.reddit.com/r/Devvit');
-});
-
-discordLink.addEventListener('click', () => {
-  navigateTo('https://discord.com/invite/R7yu2wh9Qz');
-});
-
-const titleElement = document.getElementById('title') as HTMLHeadingElement;
-
-function init() {
-  titleElement.textContent = `Hey ${context.username ?? 'user'} 👋`;
-}
-
-init();

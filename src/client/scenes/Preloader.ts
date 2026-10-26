@@ -5,35 +5,43 @@ export class Preloader extends Scene {
     super('Preloader');
   }
 
-  init() {
-    //  We loaded this image in our Boot Scene, so we can display it here
-    this.add.image(512, 384, 'background');
+  init(): void {
+    const { width, height } = this.scale;
 
-    //  A simple progress bar. This is the outline of the bar.
-    this.add.rectangle(512, 384, 468, 32).setStrokeStyle(1, 0xffffff);
+    this.cameras.main.setBackgroundColor(0x060a12);
 
-    //  This is the progress bar itself. It will increase in size from the left based on the % of progress.
-    const bar = this.add.rectangle(512 - 230, 384, 4, 28, 0xffffff);
+    const progressBox = this.add.graphics();
+    const progressBar = this.add.graphics();
 
-    //  Use the 'progress' event emitted by the LoaderPlugin to update the loading bar
+    progressBox.fillStyle(0x0f172a, 0.85);
+    progressBox.fillRoundedRect(width / 2 - 160, height / 2 - 12, 320, 24, 8);
+    progressBox.lineStyle(1, 0x38bdf8, 0.4);
+    progressBox.strokeRoundedRect(width / 2 - 160, height / 2 - 12, 320, 24, 8);
+
+    const loadingText = this.add
+      .text(width / 2, height / 2 - 32, 'LOADING EXPEDITION...', {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '14px',
+        color: '#38bdf8',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
     this.load.on('progress', (progress: number) => {
-      //  Update the progress bar (our bar is 464px wide, so 100% = 464px)
-      bar.width = 4 + 460 * progress;
+      progressBar.clear();
+      progressBar.fillStyle(0x38bdf8, 1);
+      progressBar.fillRoundedRect(width / 2 - 156, height / 2 - 8, 312 * progress, 16, 6);
+      loadingText.setText(`LOADING EXPEDITION... ${Math.round(progress * 100)}%`);
     });
   }
 
-  preload() {
-    //  Load the assets for the game - Replace with your own assets
-    this.load.setPath('../assets');
-
-    this.load.image('logo', 'logo.png');
+  preload(): void {
+    this.load.image('logo', 'assets/logo.png');
+    this.load.image('background', 'assets/bg.png');
   }
 
-  create() {
-    //  When all the assets have loaded, it's often worth creating global objects here that the rest of the game can use.
-    //  For example, you can define global animations here, so we can use them in other scenes.
-
-    //  Move to the MainMenu. You could also swap this for a Scene Transition, such as a camera fade.
+  create(): void {
     this.scene.start('MainMenu');
   }
 }
+
