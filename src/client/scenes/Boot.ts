@@ -12,69 +12,229 @@ export class Boot extends Scene {
   create(): void {
     const gfx = this.make.graphics({ x: 0, y: 0 });
 
-    // 1. Ice Floor Tile (64x64)
+    // 1. Pristine Ice Floor Tile (64x64)
     if (!this.textures.exists('ice_tile')) {
       gfx.clear();
-      gfx.fillStyle(0x0e2439, 0.95);
+      // Deep polished glacial base
+      gfx.fillStyle(0x0c2137, 1);
       gfx.fillRoundedRect(1, 1, 62, 62, 4);
 
-      gfx.fillStyle(0x38bdf8, 0.15);
-      gfx.fillTriangle(2, 2, 62, 2, 2, 62);
+      // Inner glassy depth gradient
+      gfx.fillStyle(0x163959, 0.4);
+      gfx.fillRoundedRect(3, 3, 58, 28, 3);
 
-      gfx.lineStyle(1.5, 0x38bdf8, 0.45);
+      // Top specular sheen
+      gfx.fillStyle(0x38bdf8, 0.12);
+      gfx.fillTriangle(2, 2, 62, 2, 2, 38);
+
+      // Soft frosted border
+      gfx.lineStyle(1.5, 0x38bdf8, 0.3);
       gfx.strokeRoundedRect(1, 1, 62, 62, 4);
 
-      gfx.lineStyle(1, 0x7dd3fc, 0.25);
-      gfx.lineBetween(8, 20, 24, 28);
-      gfx.lineBetween(24, 28, 38, 22);
       gfx.generateTexture('ice_tile', 64, 64);
     }
 
-    // 2. Doorway Arch (64x64)
+    // 2. Doorway Arch (64x64) - Ancient Glacial Monolith
     if (!this.textures.exists('doorway_arch')) {
       gfx.clear();
-      gfx.fillStyle(0x1e293b, 1);
-      gfx.fillRoundedRect(6, 4, 52, 56, 8);
+      // Stone frame pillars
+      gfx.fillStyle(0x0f172a, 1);
+      gfx.fillRoundedRect(4, 2, 56, 60, 6);
 
-      gfx.fillStyle(0x0284c7, 0.4);
-      gfx.fillRoundedRect(14, 12, 36, 48, 6);
+      // Portal void
+      gfx.fillStyle(0x0284c7, 0.7);
+      gfx.fillRoundedRect(12, 10, 40, 52, 6);
 
-      gfx.fillStyle(0x38bdf8, 0.7);
-      gfx.fillRoundedRect(18, 16, 28, 44, 4);
+      // Radiant northern aura
+      gfx.fillStyle(0x38bdf8, 0.85);
+      gfx.fillRoundedRect(16, 14, 32, 48, 4);
 
-      gfx.fillStyle(0xffffff, 0.9);
-      gfx.fillRoundedRect(24, 20, 16, 40, 3);
+      // Blinding white threshold core
+      gfx.fillStyle(0xffffff, 0.95);
+      gfx.fillRoundedRect(22, 18, 20, 44, 3);
 
+      // Frame runic glow
       gfx.lineStyle(2, 0x7dd3fc, 0.9);
-      gfx.strokeRoundedRect(6, 4, 52, 56, 8);
+      gfx.strokeRoundedRect(4, 2, 56, 60, 6);
+
+      // Keystone rune at apex
+      gfx.fillStyle(0x38bdf8, 1);
+      gfx.fillCircle(32, 6, 3);
+
       gfx.generateTexture('doorway_arch', 64, 64);
     }
 
-    // 3. Player Avatar (48x48)
-    if (!this.textures.exists('player_avatar')) {
+    // 3. Exit Glyph Marker (64x64) for Tile (4, 0)
+    if (!this.textures.exists('exit_glyph')) {
       gfx.clear();
-      gfx.fillStyle(0x000000, 0.4);
-      gfx.fillEllipse(24, 42, 26, 10);
+      gfx.lineStyle(2, 0x38bdf8, 0.7);
+      gfx.strokeCircle(32, 32, 20);
 
-      gfx.fillStyle(0x0369a1, 1);
-      gfx.fillCircle(24, 26, 15);
+      // Upward guiding chevron
+      gfx.lineStyle(3, 0xffffff, 0.9);
+      gfx.beginPath();
+      gfx.moveTo(22, 36);
+      gfx.lineTo(32, 24);
+      gfx.lineTo(42, 36);
+      gfx.strokePath();
 
-      gfx.fillStyle(0xe2e8f0, 1);
-      gfx.fillCircle(24, 18, 10);
-
-      gfx.fillStyle(0x0f172a, 1);
-      gfx.fillCircle(24, 19, 6);
-
-      gfx.fillStyle(0x38bdf8, 1);
-      gfx.fillCircle(22, 19, 1.5);
-      gfx.fillCircle(26, 19, 1.5);
-
-      gfx.fillStyle(0xf59e0b, 1);
-      gfx.fillCircle(24, 28, 3.5);
-      gfx.generateTexture('player_avatar', 48, 48);
+      gfx.generateTexture('exit_glyph', 64, 64);
     }
 
-    // 4. Snowflake (8x8)
+    // 4. Frost Skate Trail (64x64)
+    if (!this.textures.exists('frost_trail')) {
+      gfx.clear();
+      gfx.fillStyle(0x38bdf8, 0.35);
+      gfx.fillCircle(32, 32, 14);
+      gfx.fillStyle(0xffffff, 0.4);
+      gfx.fillCircle(32, 32, 8);
+      gfx.generateTexture('frost_trail', 64, 64);
+    }
+
+    // 5. High-Contrast Wanderer: Facing Down (48x48)
+    if (!this.textures.exists('wanderer_down')) {
+      gfx.clear();
+      // Drop shadow
+      gfx.fillStyle(0x000000, 0.45);
+      gfx.fillEllipse(24, 43, 26, 8);
+
+      // Warm Crimson Coat
+      gfx.fillStyle(0xe11d48, 1);
+      gfx.fillCircle(24, 28, 14);
+
+      // White Fur Hood Ruff
+      gfx.fillStyle(0xf8fafc, 1);
+      gfx.fillCircle(24, 18, 11);
+
+      // Face Hood Shadow
+      gfx.fillStyle(0x0f172a, 1);
+      gfx.fillCircle(24, 19, 7);
+
+      // Radiant Cyan Goggles / Visor
+      gfx.fillStyle(0x38bdf8, 1);
+      gfx.fillCircle(21, 19, 2);
+      gfx.fillCircle(27, 19, 2);
+
+      // Golden Chest Lantern
+      gfx.fillStyle(0xf59e0b, 0.4);
+      gfx.fillCircle(24, 30, 8);
+      gfx.fillStyle(0xfbbf24, 1);
+      gfx.fillCircle(24, 30, 4);
+      gfx.fillStyle(0xffffff, 0.9);
+      gfx.fillCircle(24, 29, 1.5);
+
+      gfx.generateTexture('wanderer_down', 48, 48);
+    }
+
+    // 6. High-Contrast Wanderer: Facing Up (48x48)
+    if (!this.textures.exists('wanderer_up')) {
+      gfx.clear();
+      // Drop shadow
+      gfx.fillStyle(0x000000, 0.45);
+      gfx.fillEllipse(24, 43, 26, 8);
+
+      // Warm Crimson Coat
+      gfx.fillStyle(0xe11d48, 1);
+      gfx.fillCircle(24, 28, 14);
+
+      // Explorer Leather Backpack
+      gfx.fillStyle(0x78350f, 1);
+      gfx.fillRoundedRect(14, 21, 20, 16, 4);
+
+      // Blanket Roll atop pack
+      gfx.fillStyle(0xe2e8f0, 1);
+      gfx.fillRoundedRect(15, 17, 18, 5, 2);
+
+      // White Fur Hood (back view)
+      gfx.fillStyle(0xf8fafc, 1);
+      gfx.fillCircle(24, 16, 9);
+      gfx.fillStyle(0xe11d48, 1);
+      gfx.fillCircle(24, 16, 6);
+
+      // Lantern attached to side
+      gfx.fillStyle(0xfbbf24, 0.85);
+      gfx.fillCircle(33, 28, 3.5);
+
+      gfx.generateTexture('wanderer_up', 48, 48);
+    }
+
+    // 7. High-Contrast Wanderer: Facing Right (48x48)
+    if (!this.textures.exists('wanderer_right')) {
+      gfx.clear();
+      // Drop shadow
+      gfx.fillStyle(0x000000, 0.45);
+      gfx.fillEllipse(24, 43, 26, 8);
+
+      // Backpack on back (left side in profile)
+      gfx.fillStyle(0x78350f, 1);
+      gfx.fillRoundedRect(11, 22, 10, 14, 3);
+
+      // Crimson Coat Profile
+      gfx.fillStyle(0xe11d48, 1);
+      gfx.fillCircle(23, 28, 13);
+
+      // Fluttering Warm Scarf (trailing left)
+      gfx.fillStyle(0xf97316, 1);
+      gfx.fillRoundedRect(10, 20, 11, 4, 2);
+
+      // White Fur Hood
+      gfx.fillStyle(0xf8fafc, 1);
+      gfx.fillCircle(24, 18, 10);
+      gfx.fillStyle(0x0f172a, 1);
+      gfx.fillCircle(26, 18, 6);
+
+      // Cyan Visor peering right
+      gfx.fillStyle(0x38bdf8, 1);
+      gfx.fillCircle(28, 18, 2.5);
+
+      // Lantern held forward
+      gfx.fillStyle(0xf59e0b, 0.4);
+      gfx.fillCircle(32, 30, 7);
+      gfx.fillStyle(0xfbbf24, 1);
+      gfx.fillCircle(32, 30, 3.5);
+
+      gfx.generateTexture('wanderer_right', 48, 48);
+    }
+
+    // 8. High-Contrast Wanderer: Facing Left (48x48)
+    if (!this.textures.exists('wanderer_left')) {
+      gfx.clear();
+      // Drop shadow
+      gfx.fillStyle(0x000000, 0.45);
+      gfx.fillEllipse(24, 43, 26, 8);
+
+      // Backpack on back (right side in profile)
+      gfx.fillStyle(0x78350f, 1);
+      gfx.fillRoundedRect(27, 22, 10, 14, 3);
+
+      // Crimson Coat Profile
+      gfx.fillStyle(0xe11d48, 1);
+      gfx.fillCircle(25, 28, 13);
+
+      // Fluttering Warm Scarf (trailing right)
+      gfx.fillStyle(0xf97316, 1);
+      gfx.fillRoundedRect(27, 20, 11, 4, 2);
+
+      // White Fur Hood
+      gfx.fillStyle(0xf8fafc, 1);
+      gfx.fillCircle(24, 18, 10);
+      gfx.fillStyle(0x0f172a, 1);
+      gfx.fillCircle(22, 18, 6);
+
+      // Cyan Visor peering left
+      gfx.fillStyle(0x38bdf8, 1);
+      gfx.fillCircle(20, 18, 2.5);
+
+      // Lantern held forward
+      gfx.fillStyle(0xf59e0b, 0.4);
+      gfx.fillCircle(16, 30, 7);
+      gfx.fillStyle(0xfbbf24, 1);
+      gfx.fillCircle(16, 30, 3.5);
+
+      gfx.generateTexture('wanderer_left', 48, 48);
+    }
+
+    // 9. Ambient Snowflake (8x8)
     if (!this.textures.exists('snowflake')) {
       gfx.clear();
       gfx.fillStyle(0xffffff, 0.85);
