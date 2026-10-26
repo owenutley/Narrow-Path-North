@@ -12,26 +12,75 @@ export class Boot extends Scene {
   create(): void {
     const gfx = this.make.graphics({ x: 0, y: 0 });
 
-    // 1. Pristine Ice Floor Tile (64x64)
+    // 1. Pristine Glassy Ice Floor Tile (64x64)
     if (!this.textures.exists('ice_tile')) {
       gfx.clear();
-      // Deep polished glacial base
-      gfx.fillStyle(0x0c2137, 1);
+      // Deep polished glacial lake base
+      gfx.fillStyle(0x071a2e, 1);
       gfx.fillRoundedRect(1, 1, 62, 62, 4);
 
-      // Inner glassy depth gradient
-      gfx.fillStyle(0x163959, 0.4);
-      gfx.fillRoundedRect(3, 3, 58, 28, 3);
+      // Subsurface gradient / light absorption
+      gfx.fillStyle(0x0f2f4c, 0.55);
+      gfx.fillRoundedRect(3, 3, 58, 30, 3);
 
-      // Top specular sheen
-      gfx.fillStyle(0x38bdf8, 0.12);
-      gfx.fillTriangle(2, 2, 62, 2, 2, 38);
+      // Trapped subterranean micro-bubbles
+      gfx.fillStyle(0x7dd3fc, 0.35);
+      gfx.fillCircle(15, 22, 1.5);
+      gfx.fillCircle(45, 18, 1);
+      gfx.fillCircle(38, 46, 1.5);
+      gfx.fillCircle(22, 44, 1);
 
-      // Soft frosted border
-      gfx.lineStyle(1.5, 0x38bdf8, 0.3);
+      // Hairline crystal fracture under the glass
+      gfx.lineStyle(1, 0x38bdf8, 0.2);
+      gfx.lineBetween(12, 16, 26, 30);
+      gfx.lineBetween(26, 30, 42, 34);
+
+      // Razor-sharp specular top-left reflection
+      gfx.fillStyle(0xffffff, 0.16);
+      gfx.fillTriangle(2, 2, 50, 2, 2, 26);
+
+      // Wet glass border & frosted rim bevel
+      gfx.lineStyle(1.5, 0x38bdf8, 0.35);
       gfx.strokeRoundedRect(1, 1, 62, 62, 4);
 
+      // Bright specular edge highlight
+      gfx.lineStyle(1, 0xffffff, 0.35);
+      gfx.lineBetween(3, 3, 58, 3);
+      gfx.lineBetween(3, 3, 3, 58);
+
       gfx.generateTexture('ice_tile', 64, 64);
+    }
+
+    // 1b. Ice Shard Particle (12x12) for Kinetic Skid Spray
+    if (!this.textures.exists('ice_shard')) {
+      gfx.clear();
+      gfx.fillStyle(0xffffff, 0.95);
+      gfx.fillTriangle(6, 1, 11, 6, 6, 11);
+      gfx.fillTriangle(6, 1, 1, 6, 6, 11);
+      gfx.fillStyle(0x38bdf8, 0.6);
+      gfx.fillCircle(6, 6, 2);
+      gfx.generateTexture('ice_shard', 12, 12);
+    }
+
+    // 1c. Carved Skate Groove (64x64)
+    if (!this.textures.exists('skate_groove')) {
+      gfx.clear();
+      gfx.lineStyle(2, 0xffffff, 0.75);
+      gfx.lineBetween(14, 32, 50, 32);
+      gfx.lineStyle(4, 0x38bdf8, 0.3);
+      gfx.lineBetween(14, 32, 50, 32);
+      gfx.generateTexture('skate_groove', 64, 64);
+    }
+
+    // 1d. Dynamic Specular Sheen Band (160x256)
+    if (!this.textures.exists('sheen_band')) {
+      gfx.clear();
+      for (let i = 0; i < 40; i++) {
+        const alpha = Math.sin((i / 40) * Math.PI) * 0.22;
+        gfx.fillStyle(0xffffff, alpha);
+        gfx.fillRect(i * 4, 0, 4, 256);
+      }
+      gfx.generateTexture('sheen_band', 160, 256);
     }
 
     // 2. Doorway Arch (64x64) - Ancient Glacial Monolith

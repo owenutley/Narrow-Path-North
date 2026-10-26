@@ -26,10 +26,16 @@ export class Game extends Scene {
   private slabGfx: GameObjects.Graphics | null = null;
   private gridContainer: GameObjects.Container | null = null;
   private tileSprites: GameObjects.Image[][] = [];
+  private sheenSprite: GameObjects.Image | null = null;
+  private sheenMaskGfx: GameObjects.Graphics | null = null;
   private exitGlyph: GameObjects.Image | null = null;
   private doorwayImage: GameObjects.Image | null = null;
   private doorwayGlow: GameObjects.Arc | null = null;
+
+  // Player & Mirror Reflection
   private playerSprite: GameObjects.Image | null = null;
+  private playerReflection: GameObjects.Image | null = null;
+  private skidEmitter: GameObjects.Particles.ParticleEmitter | null = null;
 
   // HUD Elements
   private hudContainer: GameObjects.Container | null = null;
@@ -56,10 +62,15 @@ export class Game extends Scene {
     this.slabGfx = null;
     this.gridContainer = null;
     this.tileSprites = [];
+    this.sheenSprite = null;
+    this.sheenMaskGfx = null;
     this.exitGlyph = null;
     this.doorwayImage = null;
     this.doorwayGlow = null;
+
     this.playerSprite = null;
+    this.playerReflection = null;
+    this.skidEmitter = null;
 
     this.hudContainer = null;
     this.stageTitleText = null;
@@ -70,7 +81,7 @@ export class Game extends Scene {
 
   create(): void {
     const { width, height } = this.scale;
-    this.cameras.main.setBackgroundColor(0x050b14);
+    this.cameras.main.setBackgroundColor(0x040810);
 
     // 1. Ambient Arctic Snow
     if (this.textures.exists('snowflake')) {
@@ -89,25 +100,31 @@ export class Game extends Scene {
     this.slabGfx = this.add.graphics();
     this.slabGfx.setDepth(0);
 
-    // 3. Grid Container & Tiles
+    // 3. Grid Container & Glassy Tiles
     this.createGrid();
 
-    // 4. Doorway Arch, Portal Glow & Exit Glyph
+    // 4. Dynamic Specular Light Sweep Overlay
+    this.createSpecularSheen();
+
+    // 5. Doorway Arch, Portal Glow & Exit Glyph
     this.createDoorway();
 
-    // 5. High-Contrast Player Sprite (facing up towards exit)
+    // 6. Kinetic Skid Particle Spray
+    this.createSkidEmitter();
+
+    // 7. Player Sprite & Mirror Reflection
     this.createPlayer();
 
-    // 6. Minimalist HUD
+    // 8. Minimalist HUD
     this.createHud();
 
-    // 7. Mobile On-Screen Controls
+    // 9. Mobile On-Screen Controls
     this.createMobileControls();
 
-    // 8. Input Listeners
+    // 10. Input Listeners
     this.setupInput();
 
-    // 9. Initial Layout
+    // 11. Initial Layout
     this.updateLayout(width, height);
     this.scale.on('resize', (gameSize: Structs.Size) => {
       this.updateLayout(gameSize.width, gameSize.height);
@@ -116,7 +133,7 @@ export class Game extends Scene {
 
   private createHud(): void {
     this.hudContainer = this.add.container(0, 0);
-    this.hudContainer.setDepth(20);
+    this.hudContainer.setDepth(25);
 
     // Stage Title
     this.stageTitleText = this.add
@@ -141,7 +158,7 @@ export class Game extends Scene {
 
     // Minimalist Hint
     this.hintText = this.add
-      .text(0, 30, 'Head North • [W,A,S,D] • Arrows • Swipe to move', {
+      .text(0, 30, 'Head North • [W,A,S,D] • Arrows • Swipe to slide', {
         fontFamily: 'system-ui, -apple-system, sans-serif',
         fontSize: '12px',
         color: '#64748b',
@@ -168,6 +185,20 @@ export class Game extends Scene {
         rowArr.push(tile);
       }
       this.tileSprites.push(rowArr);
+    }
+  }
+
+  private createSpecularSheen(): void {
+    if (this.textures.exists('sheen_band')) {
+      this.sheenSprite = this.add.image(0, 0, 'sheen_band');
+      this.sheenSprite.setDepth(4);
+      this.sheenSprite.setRotation(-0.6);
+      this.sheenSprite.setAlpha(0.28);
+      this.sheenSprite.setBlendMode('ADD');
+
+      this.sheenMaskGfx = this.make.graphics({ x: 0, y: 0 });
+      const mask = this.sheenMaskGfx.createGeometryMask();
+      this.sheenSprite.setMask(mask);
     }
   }
 
@@ -208,9 +239,30 @@ export class Game extends Scene {
     });
   }
 
+  private createSkidEmitter(): void {
+    if (this.textures.exists('ice_shard')) {
+      this.skidEmitter = this.add.particles(0, 0, 'ice_shard', {
+        lifespan: 240,
+        speed: { min: 40, max: 120 },
+        scale: { start: 0.8, end: 0.1 },
+        alpha: { start: 0.9, end: 0 },
+        emitting: false,
+      });
+      this.skidEmitter.setDepth(8);
+    }
+  }
+
   private createPlayer(): void {
-    // Start with wanderer_up because the traveler is facing the northern exit
     this.playerFacing = 'UP';
+
+    // 1. Real-time Inverted Mirror Reflection on the Ice Floor
+    this.playerReflection = this.add.image(0, 0, 'wanderer_up');
+    this.playerReflection.setDepth(9);
+    this.playerReflection.setTint(0x7dd3fc);
+    this.playerReflection.setAlpha(0.28);
+    this.playerReflection.setFlipY(true);
+
+    // 2. Main Player Sprite
     this.playerSprite = this.add.image(0, 0, 'wanderer_up');
     this.playerSprite.setDepth(10);
 
@@ -234,8 +286,8 @@ export class Game extends Scene {
       label: string,
       direction: Direction
     ): GameObjects.Container => {
-      const bg = this.add.circle(relX, relY, 20, 0x0c2137, 0.5);
-      bg.setStrokeStyle(1.5, 0x38bdf8, 0.4);
+      const bg = this.add.circle(relX, relY, 20, 0x071a2e, 0.4);
+      bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
 
       const text = this.add
         .text(relX, relY, label, {
@@ -254,19 +306,19 @@ export class Game extends Scene {
       );
 
       btnContainer.on('pointerdown', () => {
-        bg.setFillStyle(0x0284c7, 0.9);
+        bg.setFillStyle(0x0284c7, 0.85);
         bg.setStrokeStyle(2, 0x7dd3fc, 0.9);
         this.handleMove(direction);
       });
 
       btnContainer.on('pointerup', () => {
-        bg.setFillStyle(0x0c2137, 0.5);
-        bg.setStrokeStyle(1.5, 0x38bdf8, 0.4);
+        bg.setFillStyle(0x071a2e, 0.4);
+        bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
       });
 
       btnContainer.on('pointerout', () => {
-        bg.setFillStyle(0x0c2137, 0.5);
-        bg.setStrokeStyle(1.5, 0x38bdf8, 0.4);
+        bg.setFillStyle(0x071a2e, 0.4);
+        bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
       });
 
       return btnContainer;
@@ -278,7 +330,7 @@ export class Game extends Scene {
     const rightBtn = makeButton(40, 0, '▶', 'RIGHT');
 
     this.dpadContainer.add([upBtn, downBtn, leftBtn, rightBtn]);
-    this.dpadContainer.setDepth(15);
+    this.dpadContainer.setDepth(20);
   }
 
   private setupInput(): void {
@@ -308,7 +360,7 @@ export class Game extends Scene {
       const deltaY = pointer.y - this.touchStartY;
       const distance = Math.hypot(deltaX, deltaY);
 
-      if (distance >= 26) {
+      if (distance >= 24) {
         if (Math.abs(deltaX) > Math.abs(deltaY)) {
           this.handleMove(deltaX > 0 ? 'RIGHT' : 'LEFT');
         } else {
@@ -323,7 +375,7 @@ export class Game extends Scene {
       return;
     }
 
-    // Update facing direction texture immediately
+    // 1. Update facing direction textures
     this.updateFacingTexture(direction);
 
     const result = calculateMove(this.playerCoord, direction);
@@ -338,10 +390,13 @@ export class Game extends Scene {
       return;
     }
 
-    // Spawn fading frost trail on tile being departed
-    this.spawnFrostTrail(this.playerCoord.col, this.playerCoord.row);
+    // 2. Kinetic Skid Particle Spray
+    this.triggerSkidSpray(direction);
 
-    // Valid move execution
+    // 3. Carved Ice Skate Groove
+    this.spawnSkateGroove(this.playerCoord.col, this.playerCoord.row, direction);
+
+    // 4. Update coordinates
     this.isMoving = true;
     this.playerCoord = result.nextCoord;
 
@@ -354,19 +409,24 @@ export class Game extends Scene {
     );
 
     const baseScale = (this.tileSize / 48) * 0.95;
+    const isVertical = direction === 'UP' || direction === 'DOWN';
+    const stretchX = isVertical ? baseScale * 0.88 : baseScale * 1.15;
+    const stretchY = isVertical ? baseScale * 1.15 : baseScale * 0.88;
 
+    // Subtle momentum tilt on slippery ice
+    let tiltAngle = 0;
+    if (direction === 'LEFT') tiltAngle = -5;
+    else if (direction === 'RIGHT') tiltAngle = 5;
+
+    // Tween Main Player
     if (this.playerSprite) {
-      // Squish-and-stretch tween
-      const isVertical = direction === 'UP' || direction === 'DOWN';
-      const stretchX = isVertical ? baseScale * 0.88 : baseScale * 1.15;
-      const stretchY = isVertical ? baseScale * 1.15 : baseScale * 0.88;
-
       this.tweens.add({
         targets: this.playerSprite,
         x: targetPos.x,
         y: targetPos.y,
         scaleX: stretchX,
         scaleY: stretchY,
+        angle: tiltAngle,
         duration: 110,
         ease: 'Quad.easeOut',
         onComplete: () => {
@@ -375,6 +435,7 @@ export class Game extends Scene {
               targets: this.playerSprite,
               scaleX: baseScale,
               scaleY: baseScale,
+              angle: 0,
               duration: 70,
               ease: 'Back.easeOut',
               onComplete: () => {
@@ -386,27 +447,84 @@ export class Game extends Scene {
           }
         },
       });
-    } else {
+    }
+
+    // Tween Mirror Reflection in Parallel
+    if (this.playerReflection) {
+      const reflectionTargetY = targetPos.y + this.tileSize * 0.28;
+      this.tweens.add({
+        targets: this.playerReflection,
+        x: targetPos.x,
+        y: reflectionTargetY,
+        scaleX: stretchX,
+        scaleY: stretchY * 0.65,
+        angle: -tiltAngle * 0.5,
+        duration: 110,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (this.playerReflection) {
+            this.tweens.add({
+              targets: this.playerReflection,
+              scaleX: baseScale,
+              scaleY: baseScale * 0.65,
+              angle: 0,
+              duration: 70,
+              ease: 'Back.easeOut',
+            });
+          }
+        },
+      });
+    }
+
+    if (!this.playerSprite && !this.playerReflection) {
       this.isMoving = false;
     }
   }
 
-  private updateFacingTexture(direction: Direction): void {
-    this.playerFacing = direction;
-    if (!this.playerSprite) return;
+  private triggerSkidSpray(direction: Direction): void {
+    if (!this.skidEmitter || !this.playerSprite) return;
+
+    let sprayAngle = 90;
 
     if (direction === 'UP') {
-      this.playerSprite.setTexture('wanderer_up');
+      sprayAngle = 90;
     } else if (direction === 'DOWN') {
-      this.playerSprite.setTexture('wanderer_down');
+      sprayAngle = 270;
     } else if (direction === 'LEFT') {
-      this.playerSprite.setTexture('wanderer_left');
+      sprayAngle = 0;
     } else if (direction === 'RIGHT') {
-      this.playerSprite.setTexture('wanderer_right');
+      sprayAngle = 180;
+    }
+
+    this.skidEmitter.setAngle(sprayAngle);
+    this.skidEmitter.emitParticleAt(
+      this.playerSprite.x,
+      this.playerSprite.y + this.tileSize * 0.22,
+      7
+    );
+  }
+
+  private updateFacingTexture(direction: Direction): void {
+    this.playerFacing = direction;
+    let textureKey = 'wanderer_up';
+
+    if (direction === 'DOWN') {
+      textureKey = 'wanderer_down';
+    } else if (direction === 'LEFT') {
+      textureKey = 'wanderer_left';
+    } else if (direction === 'RIGHT') {
+      textureKey = 'wanderer_right';
+    }
+
+    if (this.playerSprite) {
+      this.playerSprite.setTexture(textureKey);
+    }
+    if (this.playerReflection) {
+      this.playerReflection.setTexture(textureKey);
     }
   }
 
-  private spawnFrostTrail(col: number, row: number): void {
+  private spawnSkateGroove(col: number, row: number, direction: Direction): void {
     const pos = gridToWorld(
       col,
       row,
@@ -415,19 +533,25 @@ export class Game extends Scene {
       this.tileSize
     );
 
-    const trail = this.add.image(pos.x, pos.y, 'frost_trail');
-    trail.setDepth(2);
-    trail.setScale(this.tileSize / 64);
-    trail.setAlpha(0.45);
+    const groove = this.add.image(pos.x, pos.y, 'skate_groove');
+    groove.setDepth(2);
+    groove.setScale((this.tileSize / 64) * 0.85);
+    groove.setAlpha(0.6);
+
+    if (direction === 'UP' || direction === 'DOWN') {
+      groove.setRotation(Math.PI / 2);
+    } else {
+      groove.setRotation(0);
+    }
 
     this.tweens.add({
-      targets: trail,
+      targets: groove,
       alpha: 0,
-      scale: (this.tileSize / 64) * 0.7,
-      duration: 380,
+      scaleX: (this.tileSize / 64) * 0.5,
+      duration: 450,
       ease: 'Sine.easeOut',
       onComplete: () => {
-        trail.destroy();
+        groove.destroy();
       },
     });
   }
@@ -455,6 +579,19 @@ export class Game extends Scene {
       yoyo: true,
       ease: 'Quad.easeOut',
     });
+
+    if (this.playerReflection) {
+      const refX = this.playerReflection.x;
+      const refY = this.playerReflection.y;
+      this.tweens.add({
+        targets: this.playerReflection,
+        x: refX + nudgeX,
+        y: refY + nudgeY * 0.65,
+        duration: 50,
+        yoyo: true,
+        ease: 'Quad.easeOut',
+      });
+    }
   }
 
   private advanceStage(): void {
@@ -477,6 +614,18 @@ export class Game extends Scene {
         y: doorwayPos.y,
         alpha: 0.1,
         scale: (this.tileSize / 48) * 0.7,
+        duration: 160,
+        ease: 'Quad.easeIn',
+      });
+    }
+
+    if (this.playerReflection) {
+      this.tweens.add({
+        targets: this.playerReflection,
+        x: doorwayPos.x,
+        y: doorwayPos.y + this.tileSize * 0.15,
+        alpha: 0,
+        scale: (this.tileSize / 48) * 0.5,
         duration: 160,
         ease: 'Quad.easeIn',
         onComplete: () => {
@@ -508,7 +657,6 @@ export class Game extends Scene {
             this.playerSprite.setAlpha(0);
             this.playerSprite.setScale(baseScale);
 
-            // 5. Enter stage smoothly from bottom threshold
             this.tweens.add({
               targets: this.playerSprite,
               y: spawnPos.y,
@@ -521,6 +669,20 @@ export class Game extends Scene {
             });
           } else {
             this.isTransitioning = false;
+          }
+
+          if (this.playerReflection) {
+            this.playerReflection.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.78);
+            this.playerReflection.setAlpha(0);
+            this.playerReflection.setScale(baseScale, baseScale * 0.65);
+
+            this.tweens.add({
+              targets: this.playerReflection,
+              y: spawnPos.y + this.tileSize * 0.28,
+              alpha: 0.28,
+              duration: 190,
+              ease: 'Back.easeOut',
+            });
           }
         },
       });
@@ -555,7 +717,7 @@ export class Game extends Scene {
     if (this.slabGfx) {
       this.slabGfx.clear();
       // Drop shadow
-      this.slabGfx.fillStyle(0x020617, 0.7);
+      this.slabGfx.fillStyle(0x02050c, 0.75);
       this.slabGfx.fillRoundedRect(
         this.gridOriginX - 7,
         this.gridOriginY - 5,
@@ -564,8 +726,8 @@ export class Game extends Scene {
         14
       );
 
-      // Frost slab body
-      this.slabGfx.fillStyle(0x071526, 0.95);
+      // Deep frozen lake pedestal body
+      this.slabGfx.fillStyle(0x051322, 0.95);
       this.slabGfx.fillRoundedRect(
         this.gridOriginX - 8,
         this.gridOriginY - 8,
@@ -574,8 +736,8 @@ export class Game extends Scene {
         12
       );
 
-      // Delicate icy border
-      this.slabGfx.lineStyle(1.5, 0x38bdf8, 0.35);
+      // Frosted ice perimeter border
+      this.slabGfx.lineStyle(1.5, 0x38bdf8, 0.4);
       this.slabGfx.strokeRoundedRect(
         this.gridOriginX - 8,
         this.gridOriginY - 8,
@@ -585,12 +747,39 @@ export class Game extends Scene {
       );
     }
 
-    // 2. HUD Position
+    // 2. Update Specular Sheen Mask & Sweep Animation
+    if (this.sheenMaskGfx) {
+      this.sheenMaskGfx.clear();
+      this.sheenMaskGfx.fillStyle(0xffffff, 1);
+      this.sheenMaskGfx.fillRoundedRect(
+        this.gridOriginX,
+        this.gridOriginY,
+        totalGridWidth,
+        totalGridHeight,
+        6
+      );
+    }
+
+    if (this.sheenSprite) {
+      this.tweens.killTweensOf(this.sheenSprite);
+      this.sheenSprite.setPosition(this.gridOriginX - 100, this.gridOriginY - 100);
+      this.tweens.add({
+        targets: this.sheenSprite,
+        x: { from: this.gridOriginX - 120, to: this.gridOriginX + totalGridWidth + 140 },
+        y: { from: this.gridOriginY - 120, to: this.gridOriginY + totalGridHeight + 140 },
+        duration: 2200,
+        repeatDelay: 3200,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    // 3. HUD Position
     if (this.hudContainer) {
       this.hudContainer.setPosition(width / 2, 40);
     }
 
-    // 3. Position and scale 9x9 tiles
+    // 4. Position and scale 9x9 tiles
     const tileScale = this.tileSize / 64;
 
     for (let r = 0; r < GRID_ROWS; r++) {
@@ -610,7 +799,7 @@ export class Game extends Scene {
       }
     }
 
-    // 4. Position Doorway & Exit Glyph at (DOOR_COL, DOOR_ROW)
+    // 5. Position Doorway & Exit Glyph at (DOOR_COL, DOOR_ROW)
     const doorWorld = gridToWorld(
       DOOR_COL,
       DOOR_ROW,
@@ -634,7 +823,7 @@ export class Game extends Scene {
       this.exitGlyph.setScale(tileScale * 0.75);
     }
 
-    // 5. Position Player
+    // 6. Position Player & Mirror Reflection
     const playerWorld = gridToWorld(
       this.playerCoord.col,
       this.playerCoord.row,
@@ -651,7 +840,15 @@ export class Game extends Scene {
       this.updateFacingTexture(this.playerFacing);
     }
 
-    // 6. Position Minimalist D-Pad
+    if (this.playerReflection) {
+      this.playerReflection.setPosition(
+        playerWorld.x,
+        playerWorld.y + this.tileSize * 0.28
+      );
+      this.playerReflection.setScale(basePlayerScale, basePlayerScale * 0.65);
+    }
+
+    // 7. Position Minimalist D-Pad
     if (this.dpadContainer) {
       const dpadY = Math.min(
         height - 48,
