@@ -1,220 +1,495 @@
-import { Scene, GameObjects, Structs } from 'phaser';
+import { Scene, GameObjects, Structs, Geom, Input } from 'phaser';
+import type { GridCoord, Direction } from '../game/types';
 import {
-  isInitResponse,
-  isIncrementResponse,
-  isDecrementResponse,
-} from '../../shared/api';
+  GRID_COLS,
+  GRID_ROWS,
+  START_COL,
+  START_ROW,
+  DOOR_COL,
+  DOOR_ROW,
+  gridToWorld,
+  calculateMove,
+} from '../game/gridConfig';
 
 export class Game extends Scene {
-  private count: number = 0;
-  private username: string = 'traveler';
-  private titleText: GameObjects.Text | null = null;
-  private countText: GameObjects.Text | null = null;
-  private userText: GameObjects.Text | null = null;
-  private incButton: GameObjects.Text | null = null;
-  private decButton: GameObjects.Text | null = null;
-  private goButton: GameObjects.Text | null = null;
-  private bgImage: GameObjects.Image | null = null;
+  private playerCoord: GridCoord = { col: START_COL, row: START_ROW };
+  private stage: number = 1;
+  private isMoving: boolean = false;
+  private isTransitioning: boolean = false;
+
+  private tileSize: number = 48;
+  private gridOriginX: number = 0;
+  private gridOriginY: number = 0;
+
+  // Visual Game Objects
+  private gridContainer: GameObjects.Container | null = null;
+  private tileSprites: GameObjects.Image[][] = [];
+  private doorwayImage: GameObjects.Image | null = null;
+  private doorwayGlow: GameObjects.Arc | null = null;
+  private playerSprite: GameObjects.Image | null = null;
+
+  // HUD Elements
+  private stageBadgeText: GameObjects.Text | null = null;
+  private hintText: GameObjects.Text | null = null;
+  private dpadContainer: GameObjects.Container | null = null;
+
+  // Touch Tracking
+  private touchStartX: number = 0;
+  private touchStartY: number = 0;
 
   constructor() {
     super('Game');
   }
 
   init(): void {
-    this.count = 0;
-    this.username = 'traveler';
-    this.titleText = null;
-    this.countText = null;
-    this.userText = null;
-    this.incButton = null;
-    this.decButton = null;
-    this.goButton = null;
-    this.bgImage = null;
+    this.playerCoord = { col: START_COL, row: START_ROW };
+    this.stage = 1;
+    this.isMoving = false;
+    this.isTransitioning = false;
+    this.tileSprites = [];
+    this.gridContainer = null;
+    this.doorwayImage = null;
+    this.doorwayGlow = null;
+    this.playerSprite = null;
+    this.stageBadgeText = null;
+    this.hintText = null;
+    this.dpadContainer = null;
   }
 
   create(): void {
+    const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(0x060a12);
 
-    if (this.textures.exists('background')) {
-      this.bgImage = this.add.image(512, 384, 'background').setAlpha(0.2);
+    // 1. Ambient Arctic Snow
+    if (this.textures.exists('snowflake')) {
+      this.add.particles(0, 0, 'snowflake', {
+        x: { min: -50, max: 2000 },
+        y: -10,
+        lifespan: 6000,
+        speedY: { min: 30, max: 80 },
+        speedX: { min: -10, max: 10 },
+        scale: { min: 0.3, max: 0.8 },
+        alpha: { start: 0.6, end: 0.1 },
+      });
     }
 
-    this.titleText = this.add
-      .text(512, 200, 'EXPEDITION COMMAND', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '28px',
-        fontStyle: 'bold',
-        color: '#38bdf8',
-        align: 'center',
-      })
-      .setOrigin(0.5);
+    // 2. HUD Elements
+    this.createHud();
 
-    this.userText = this.add
-      .text(512, 240, `Commander: u/${this.username}`, {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '16px',
-        color: '#94a3b8',
-        align: 'center',
-      })
-      .setOrigin(0.5);
+    // 3. Grid Container & Tiles
+    this.createGrid();
 
-    this.countText = this.add
-      .text(512, 310, `Outpost Power: ${this.count}`, {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '48px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-        stroke: '#0284c7',
-        strokeThickness: 3,
-        align: 'center',
-      })
-      .setOrigin(0.5);
+    // 4. Doorway Arch & Portal Glow
+    this.createDoorway();
 
-    void this.fetchInitialData();
+    // 5. Player Sprite
+    this.createPlayer();
 
-    const createButton = (
-      label: string,
-      color: string,
-      bgColor: string,
-      hoverBg: string,
-      onClick: () => void
-    ): GameObjects.Text => {
-      const btn = this.add
-        .text(512, 0, label, {
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '22px',
-          fontStyle: 'bold',
-          color: color,
-          backgroundColor: bgColor,
-          padding: { x: 24, y: 12 },
-        })
-        .setOrigin(0.5)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerover', () => btn.setStyle({ backgroundColor: hoverBg }))
-        .on('pointerout', () => btn.setStyle({ backgroundColor: bgColor }))
-        .on('pointerdown', onClick);
-      return btn;
-    };
+    // 6. Mobile On-Screen Controls
+    this.createMobileControls();
 
-    this.incButton = createButton(
-      '+ Increase Outpost Power',
-      '#ffffff',
-      '#0284c7',
-      '#0369a1',
-      () => {
-        void this.incrementPower();
-      }
-    );
+    // 7. Input Setup
+    this.setupInput();
 
-    this.decButton = createButton(
-      '- Decrease Outpost Power',
-      '#fca5a5',
-      '#7f1d1d',
-      '#991b1b',
-      () => {
-        void this.decrementPower();
-      }
-    );
-
-    this.goButton = createButton(
-      'Abandon Post (Game Over)',
-      '#cbd5e1',
-      '#1e293b',
-      '#334155',
-      () => {
-        this.scene.start('GameOver');
-      }
-    );
-
-    this.updateLayout(this.scale.width, this.scale.height);
+    // 8. Responsive Layout
+    this.updateLayout(width, height);
     this.scale.on('resize', (gameSize: Structs.Size) => {
       this.updateLayout(gameSize.width, gameSize.height);
     });
   }
 
-  private async fetchInitialData(): Promise<void> {
-    try {
-      const response = await fetch('/api/init');
-      if (!response.ok) return;
+  private createHud(): void {
+    this.stageBadgeText = this.add
+      .text(0, 0, `STAGE ${this.stage} • THE NORTHERN PASS`, {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#38bdf8',
+        backgroundColor: '#0f172a',
+        padding: { x: 16, y: 8 },
+      })
+      .setOrigin(0.5);
 
-      const raw: unknown = await response.json();
-      if (isInitResponse(raw)) {
-        this.count = raw.count;
-        this.username = raw.username;
-        this.updateDisplays();
+    this.hintText = this.add
+      .text(0, 0, 'Reach the northern gate • Use Arrow Keys, W/A/S/D or Swipe', {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '13px',
+        color: '#94a3b8',
+      })
+      .setOrigin(0.5);
+  }
+
+  private createGrid(): void {
+    this.gridContainer = this.add.container(0, 0);
+    this.tileSprites = [];
+
+    for (let r = 0; r < GRID_ROWS; r++) {
+      const rowArr: GameObjects.Image[] = [];
+      for (let c = 0; c < GRID_COLS; c++) {
+        const tile = this.add.image(0, 0, 'ice_tile');
+        this.gridContainer.add(tile);
+        rowArr.push(tile);
       }
-    } catch (error) {
-      console.warn('API init fallback active:', error);
+      this.tileSprites.push(rowArr);
     }
   }
 
-  private async incrementPower(): Promise<void> {
-    try {
-      const response = await fetch('/api/increment', { method: 'POST' });
-      if (!response.ok) return;
+  private createDoorway(): void {
+    this.doorwayGlow = this.add.circle(0, 0, 24, 0x38bdf8, 0.45);
+    this.doorwayImage = this.add.image(0, 0, 'doorway_arch');
 
-      const raw: unknown = await response.json();
-      if (isIncrementResponse(raw)) {
-        this.count = raw.count;
-        this.updateDisplays();
+    // Subtle pulsing portal animation
+    this.tweens.add({
+      targets: this.doorwayGlow,
+      alpha: { from: 0.3, to: 0.75 },
+      scale: { from: 0.9, to: 1.15 },
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  private createPlayer(): void {
+    this.playerSprite = this.add.image(0, 0, 'player_avatar');
+    this.playerSprite.setDepth(10);
+
+    // Subtle breathing / idle hover tween
+    this.tweens.add({
+      targets: this.playerSprite,
+      scaleY: { from: 1, to: 0.96 },
+      duration: 800,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  private createMobileControls(): void {
+    this.dpadContainer = this.add.container(0, 0);
+
+    const makeButton = (
+      relX: number,
+      relY: number,
+      label: string,
+      direction: Direction
+    ): GameObjects.Container => {
+      const bg = this.add.circle(relX, relY, 22, 0x0f2742, 0.75);
+      bg.setStrokeStyle(1.5, 0x38bdf8, 0.6);
+
+      const text = this.add
+        .text(relX, relY, label, {
+          fontFamily: 'system-ui, -apple-system, sans-serif',
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#ffffff',
+        })
+        .setOrigin(0.5);
+
+      const btnContainer = this.add.container(0, 0, [bg, text]);
+      btnContainer.setSize(44, 44);
+      btnContainer.setInteractive(
+        new Geom.Circle(relX, relY, 22),
+        Geom.Circle.Contains
+      );
+
+      btnContainer.on('pointerdown', () => {
+        bg.setFillStyle(0x0284c7, 0.9);
+        this.handleMove(direction);
+      });
+
+      btnContainer.on('pointerup', () => {
+        bg.setFillStyle(0x0f2742, 0.75);
+      });
+
+      btnContainer.on('pointerout', () => {
+        bg.setFillStyle(0x0f2742, 0.75);
+      });
+
+      return btnContainer;
+    };
+
+    const upBtn = makeButton(0, -32, '▲', 'UP');
+    const downBtn = makeButton(0, 32, '▼', 'DOWN');
+    const leftBtn = makeButton(-44, 0, '◀', 'LEFT');
+    const rightBtn = makeButton(44, 0, '▶', 'RIGHT');
+
+    this.dpadContainer.add([upBtn, downBtn, leftBtn, rightBtn]);
+    this.dpadContainer.setDepth(15);
+  }
+
+  private setupInput(): void {
+    // Keyboard Input
+    if (this.input.keyboard) {
+      this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+        const key = event.key.toUpperCase();
+        if (key === 'ARROWUP' || key === 'W') {
+          this.handleMove('UP');
+        } else if (key === 'ARROWDOWN' || key === 'S') {
+          this.handleMove('DOWN');
+        } else if (key === 'ARROWLEFT' || key === 'A') {
+          this.handleMove('LEFT');
+        } else if (key === 'ARROWRIGHT' || key === 'D') {
+          this.handleMove('RIGHT');
+        }
+      });
+    }
+
+    // Touch Swipe Input
+    this.input.on('pointerdown', (pointer: Input.Pointer) => {
+      this.touchStartX = pointer.x;
+      this.touchStartY = pointer.y;
+    });
+
+    this.input.on('pointerup', (pointer: Input.Pointer) => {
+      const deltaX = pointer.x - this.touchStartX;
+      const deltaY = pointer.y - this.touchStartY;
+      const distance = Math.hypot(deltaX, deltaY);
+
+      if (distance >= 28) {
+        if (Math.abs(deltaX) > Math.abs(deltaY)) {
+          this.handleMove(deltaX > 0 ? 'RIGHT' : 'LEFT');
+        } else {
+          this.handleMove(deltaY > 0 ? 'DOWN' : 'UP');
+        }
       }
-    } catch (error) {
-      console.warn('Increment request failed:', error);
+    });
+  }
+
+  private handleMove(direction: Direction): void {
+    if (this.isMoving || this.isTransitioning) {
+      return;
+    }
+
+    const result = calculateMove(this.playerCoord, direction);
+
+    if (!result.valid) {
+      // Small blocked bounce feedback
+      this.playBlockedBump(direction);
+      return;
+    }
+
+    if (result.isExit) {
+      // Reached the northern doorway -> advance to next stage
+      this.advanceStage();
+      return;
+    }
+
+    // Standard valid grid move
+    this.isMoving = true;
+    this.playerCoord = result.nextCoord;
+
+    const targetPos = gridToWorld(
+      this.playerCoord.col,
+      this.playerCoord.row,
+      this.gridOriginX,
+      this.gridOriginY,
+      this.tileSize
+    );
+
+    if (this.playerSprite) {
+      this.tweens.add({
+        targets: this.playerSprite,
+        x: targetPos.x,
+        y: targetPos.y,
+        duration: 120,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          this.isMoving = false;
+        },
+      });
+    } else {
+      this.isMoving = false;
     }
   }
 
-  private async decrementPower(): Promise<void> {
-    try {
-      const response = await fetch('/api/decrement', { method: 'POST' });
-      if (!response.ok) return;
+  private playBlockedBump(direction: Direction): void {
+    if (!this.playerSprite) return;
 
-      const raw: unknown = await response.json();
-      if (isDecrementResponse(raw)) {
-        this.count = raw.count;
-        this.updateDisplays();
-      }
-    } catch (error) {
-      console.warn('Decrement request failed:', error);
-    }
+    let nudgeX = 0;
+    let nudgeY = 0;
+    const amount = this.tileSize * 0.16;
+
+    if (direction === 'UP') nudgeY = -amount;
+    else if (direction === 'DOWN') nudgeY = amount;
+    else if (direction === 'LEFT') nudgeX = -amount;
+    else if (direction === 'RIGHT') nudgeX = amount;
+
+    const currentX = this.playerSprite.x;
+    const currentY = this.playerSprite.y;
+
+    this.tweens.add({
+      targets: this.playerSprite,
+      x: currentX + nudgeX,
+      y: currentY + nudgeY,
+      duration: 55,
+      yoyo: true,
+      ease: 'Quad.easeOut',
+    });
   }
 
-  private updateDisplays(): void {
-    if (this.countText) {
-      this.countText.setText(`Outpost Power: ${this.count}`);
-    }
-    if (this.userText) {
-      this.userText.setText(`Commander: u/${this.username}`);
+  private advanceStage(): void {
+    this.isTransitioning = true;
+    this.stage += 1;
+
+    // 1. Move player upward through the open doorway
+    const doorwayPos = gridToWorld(
+      DOOR_COL,
+      DOOR_ROW - 0.7,
+      this.gridOriginX,
+      this.gridOriginY,
+      this.tileSize
+    );
+
+    if (this.playerSprite) {
+      this.tweens.add({
+        targets: this.playerSprite,
+        x: doorwayPos.x,
+        y: doorwayPos.y,
+        alpha: 0.1,
+        duration: 160,
+        ease: 'Quad.easeIn',
+        onComplete: () => {
+          // 2. Camera icy flash
+          this.cameras.main.flash(220, 56, 189, 248);
+
+          // 3. Update HUD text
+          if (this.stageBadgeText) {
+            this.stageBadgeText.setText(`STAGE ${this.stage} • THE NORTHERN PASS`);
+          }
+
+          // 4. Reposition player at bottom middle (col: START_COL, row: START_ROW)
+          this.playerCoord = { col: START_COL, row: START_ROW };
+
+          const spawnPos = gridToWorld(
+            START_COL,
+            START_ROW,
+            this.gridOriginX,
+            this.gridOriginY,
+            this.tileSize
+          );
+
+          if (this.playerSprite) {
+            this.playerSprite.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.5);
+            this.playerSprite.setAlpha(0);
+
+            // 5. Enter stage smoothly
+            this.tweens.add({
+              targets: this.playerSprite,
+              y: spawnPos.y,
+              alpha: 1,
+              duration: 180,
+              ease: 'Back.easeOut',
+              onComplete: () => {
+                this.isTransitioning = false;
+              },
+            });
+          } else {
+            this.isTransitioning = false;
+          }
+        },
+      });
+    } else {
+      this.isTransitioning = false;
     }
   }
 
   private updateLayout(width: number, height: number): void {
     this.cameras.resize(width, height);
 
-    if (this.bgImage) {
-      this.bgImage.setPosition(width / 2, height / 2);
-      this.bgImage.setDisplaySize(width, height);
+    // Calculate maximum available space for 9x9 grid
+    const hudReservedHeight = 120;
+    const controlsReservedHeight = height < 600 ? 90 : 120;
+    const availableWidth = width - 32;
+    const availableHeight = height - hudReservedHeight - controlsReservedHeight;
+
+    const computedTile = Math.floor(
+      Math.min(availableWidth / GRID_COLS, availableHeight / (GRID_ROWS + 1))
+    );
+
+    // Keep tiles crisp and well-proportioned
+    this.tileSize = Math.max(26, Math.min(60, computedTile));
+
+    const totalGridWidth = this.tileSize * GRID_COLS;
+    const totalGridHeight = this.tileSize * GRID_ROWS;
+
+    this.gridOriginX = Math.round((width - totalGridWidth) / 2);
+    this.gridOriginY = Math.round(hudReservedHeight * 0.7);
+
+    // Update Stage Badge & Hint positions
+    if (this.stageBadgeText) {
+      this.stageBadgeText.setPosition(width / 2, 34);
+    }
+    if (this.hintText) {
+      this.hintText.setPosition(width / 2, 68);
     }
 
-    const scaleFactor = Math.min(Math.min(width / 1024, height / 768), 1);
+    // Position and scale tiles
+    const tileScale = this.tileSize / 64;
 
-    if (this.titleText) {
-      this.titleText.setPosition(width / 2, height * 0.22).setScale(scaleFactor);
+    for (let r = 0; r < GRID_ROWS; r++) {
+      for (let c = 0; c < GRID_COLS; c++) {
+        const tile = this.tileSprites[r]?.[c];
+        if (tile) {
+          const worldPos = gridToWorld(
+            c,
+            r,
+            this.gridOriginX,
+            this.gridOriginY,
+            this.tileSize
+          );
+          tile.setPosition(worldPos.x, worldPos.y);
+          tile.setScale(tileScale);
+        }
+      }
     }
-    if (this.userText) {
-      this.userText.setPosition(width / 2, height * 0.28).setScale(scaleFactor);
+
+    // Position Doorway at (DOOR_COL, DOOR_ROW)
+    const doorWorld = gridToWorld(
+      DOOR_COL,
+      DOOR_ROW,
+      this.gridOriginX,
+      this.gridOriginY,
+      this.tileSize
+    );
+
+    if (this.doorwayImage) {
+      this.doorwayImage.setPosition(doorWorld.x, doorWorld.y - this.tileSize * 0.12);
+      this.doorwayImage.setScale(tileScale * 0.95);
+      this.doorwayImage.setDepth(2);
     }
-    if (this.countText) {
-      this.countText.setPosition(width / 2, height * 0.4).setScale(scaleFactor);
+
+    if (this.doorwayGlow) {
+      this.doorwayGlow.setPosition(doorWorld.x, doorWorld.y - this.tileSize * 0.12);
+      this.doorwayGlow.setRadius(this.tileSize * 0.45);
+      this.doorwayGlow.setDepth(1);
     }
-    if (this.incButton) {
-      this.incButton.setPosition(width / 2, height * 0.54).setScale(scaleFactor);
+
+    // Position Player
+    const playerWorld = gridToWorld(
+      this.playerCoord.col,
+      this.playerCoord.row,
+      this.gridOriginX,
+      this.gridOriginY,
+      this.tileSize
+    );
+
+    if (this.playerSprite) {
+      this.playerSprite.setPosition(playerWorld.x, playerWorld.y);
+      this.playerSprite.setScale(tileScale * 0.88);
     }
-    if (this.decButton) {
-      this.decButton.setPosition(width / 2, height * 0.64).setScale(scaleFactor);
-    }
-    if (this.goButton) {
-      this.goButton.setPosition(width / 2, height * 0.76).setScale(scaleFactor);
+
+    // Position On-screen D-Pad below the grid
+    if (this.dpadContainer) {
+      const dpadY = Math.min(
+        height - 50,
+        this.gridOriginY + totalGridHeight + 52
+      );
+      this.dpadContainer.setPosition(width / 2, dpadY);
+
+      // Hide or show based on screen size: always interactive, scaled nicely
+      const dpadScale = Math.min(1, width / 450);
+      this.dpadContainer.setScale(dpadScale);
     }
   }
 }
-
