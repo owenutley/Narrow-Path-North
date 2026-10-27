@@ -22,15 +22,20 @@ export class Game extends Scene {
   private gridOriginX: number = 0;
   private gridOriginY: number = 0;
 
-  // Visual Game Objects
+  // 2.5D Diorama Architectural Elements
   private slabGfx: GameObjects.Graphics | null = null;
+  private cliffSprites: GameObjects.Image[] = [];
+  private wallSprites: GameObjects.Image[] = [];
+  private tunnelInterior: GameObjects.Image | null = null;
+  private tunnelGlow: GameObjects.Arc | null = null;
+  private tunnelLintel: GameObjects.Image | null = null;
+
+  // Grid & Floor Visuals
   private gridContainer: GameObjects.Container | null = null;
   private tileSprites: GameObjects.Image[][] = [];
   private sheenSprite: GameObjects.Image | null = null;
   private sheenMaskGfx: GameObjects.Graphics | null = null;
   private exitGlyph: GameObjects.Image | null = null;
-  private doorwayImage: GameObjects.Image | null = null;
-  private doorwayGlow: GameObjects.Arc | null = null;
 
   // Player & Mirror Reflection
   private playerSprite: GameObjects.Image | null = null;
@@ -60,13 +65,17 @@ export class Game extends Scene {
     this.isTransitioning = false;
 
     this.slabGfx = null;
+    this.cliffSprites = [];
+    this.wallSprites = [];
+    this.tunnelInterior = null;
+    this.tunnelGlow = null;
+    this.tunnelLintel = null;
+
     this.gridContainer = null;
     this.tileSprites = [];
     this.sheenSprite = null;
     this.sheenMaskGfx = null;
     this.exitGlyph = null;
-    this.doorwayImage = null;
-    this.doorwayGlow = null;
 
     this.playerSprite = null;
     this.playerReflection = null;
@@ -96,85 +105,112 @@ export class Game extends Scene {
       });
     }
 
-    // 2. Monolithic Pedestal Slab Graphics
+    // 2. Monolithic Glacial Base Slab Graphics (Depth 1)
     this.slabGfx = this.add.graphics();
-    this.slabGfx.setDepth(0);
+    this.slabGfx.setDepth(1);
 
-    // 3. Grid Container & Glassy Tiles
+    // 3. 3D Front Extruded Cliff Face with Icicles (Depth 1)
+    this.createCliffFace();
+
+    // 4. Northern Stone Retaining Wall & Recessed Portal (Depth 2 & Depth 12)
+    this.createNorthernArchitecture();
+
+    // 5. 9x9 Glassy Ice Tiles (Depth 3)
     this.createGrid();
 
-    // 4. Dynamic Specular Light Sweep Overlay
+    // 6. Floor Exit Glyph (Depth 4)
+    this.createExitGlyph();
+
+    // 7. Dynamic Specular Light Sweep (Depth 5)
     this.createSpecularSheen();
 
-    // 5. Doorway Arch, Portal Glow & Exit Glyph
-    this.createDoorway();
-
-    // 6. Kinetic Skid Particle Spray
+    // 8. Kinetic Skid Particle Spray (Depth 8)
     this.createSkidEmitter();
 
-    // 7. Player Sprite & Mirror Reflection
+    // 9. Player & Inverted Reflection (Depth 9 & 10)
     this.createPlayer();
 
-    // 8. Minimalist HUD
+    // 10. Minimalist HUD (Depth 25)
     this.createHud();
 
-    // 9. Mobile On-Screen Controls
+    // 11. Mobile On-Screen Controls (Depth 25)
     this.createMobileControls();
 
-    // 10. Input Listeners
+    // 12. Input Listeners
     this.setupInput();
 
-    // 11. Initial Layout
+    // 13. Responsive Layout
     this.updateLayout(width, height);
     this.scale.on('resize', (gameSize: Structs.Size) => {
       this.updateLayout(gameSize.width, gameSize.height);
     });
   }
 
-  private createHud(): void {
-    this.hudContainer = this.add.container(0, 0);
-    this.hudContainer.setDepth(25);
+  private createCliffFace(): void {
+    this.cliffSprites = [];
+    for (let c = 0; c < GRID_COLS; c++) {
+      const cliff = this.add.image(0, 0, 'cliff_face');
+      cliff.setDepth(1);
+      this.cliffSprites.push(cliff);
+    }
+  }
 
-    // Stage Title
-    this.stageTitleText = this.add
-      .text(0, -12, `NARROW PATH NORTH • STAGE 01`, {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '17px',
-        fontStyle: 'bold',
-        color: '#f8fafc',
-        letterSpacing: 2,
-      })
-      .setOrigin(0.5);
+  private createNorthernArchitecture(): void {
+    // 1. Recessed Tunnel Interior Chamber (Depth 2 - Behind player)
+    this.tunnelGlow = this.add.circle(0, 0, 24, 0x38bdf8, 0.45);
+    this.tunnelGlow.setDepth(2);
 
-    // Subtitle
-    this.stageSubtitleText = this.add
-      .text(0, 10, 'GLACIAL PASSAGE', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '11px',
-        color: '#38bdf8',
-        letterSpacing: 4,
-      })
-      .setOrigin(0.5);
+    this.tunnelInterior = this.add.image(0, 0, 'tunnel_interior');
+    this.tunnelInterior.setDepth(2);
 
-    // Minimalist Hint
-    this.hintText = this.add
-      .text(0, 30, 'Head North • [W,A,S,D] • Arrows • Swipe to slide', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '12px',
-        color: '#64748b',
-      })
-      .setOrigin(0.5);
+    // Subtle pulsing portal glow inside tunnel
+    this.tweens.add({
+      targets: this.tunnelGlow,
+      alpha: { from: 0.25, to: 0.7 },
+      scale: { from: 0.85, to: 1.2 },
+      duration: 1300,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
 
-    this.hudContainer.add([
-      this.stageTitleText,
-      this.stageSubtitleText,
-      this.hintText,
-    ]);
+    // 2. Northern Retaining Wall Segments (Depth 11 - In front of tunnel interior)
+    this.wallSprites = [];
+    for (let c = 0; c < GRID_COLS; c++) {
+      if (c === DOOR_COL) {
+        // Doorway column has the tunnel lintel instead
+        continue;
+      }
+      const wall = this.add.image(0, 0, 'wall_segment');
+      wall.setDepth(11);
+      this.wallSprites.push(wall);
+    }
+
+    // 3. Arched Gateway Front Lintel (Depth 12 - In FRONT of player, occluding them as they walk under!)
+    this.tunnelLintel = this.add.image(0, 0, 'tunnel_lintel');
+    this.tunnelLintel.setDepth(12);
+  }
+
+  private createExitGlyph(): void {
+    this.exitGlyph = this.add.image(0, 0, 'exit_glyph');
+    this.exitGlyph.setDepth(4);
+    this.exitGlyph.setAlpha(0.7);
+
+    // Floating chevron animation at threshold
+    this.tweens.add({
+      targets: this.exitGlyph,
+      y: '-=4',
+      alpha: { from: 0.55, to: 0.9 },
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
   }
 
   private createGrid(): void {
     this.gridContainer = this.add.container(0, 0);
-    this.gridContainer.setDepth(1);
+    this.gridContainer.setDepth(3);
     this.tileSprites = [];
 
     for (let r = 0; r < GRID_ROWS; r++) {
@@ -191,7 +227,7 @@ export class Game extends Scene {
   private createSpecularSheen(): void {
     if (this.textures.exists('sheen_band')) {
       this.sheenSprite = this.add.image(0, 0, 'sheen_band');
-      this.sheenSprite.setDepth(4);
+      this.sheenSprite.setDepth(5);
       this.sheenSprite.setRotation(-0.6);
       this.sheenSprite.setAlpha(0.28);
       this.sheenSprite.setBlendMode('ADD');
@@ -200,43 +236,6 @@ export class Game extends Scene {
       const mask = this.sheenMaskGfx.createGeometryMask();
       this.sheenSprite.setMask(mask);
     }
-  }
-
-  private createDoorway(): void {
-    // Portal aura
-    this.doorwayGlow = this.add.circle(0, 0, 24, 0x38bdf8, 0.4);
-    this.doorwayGlow.setDepth(2);
-
-    // Archway frame
-    this.doorwayImage = this.add.image(0, 0, 'doorway_arch');
-    this.doorwayImage.setDepth(3);
-
-    // Floor Exit Glyph on tile (4, 0)
-    this.exitGlyph = this.add.image(0, 0, 'exit_glyph');
-    this.exitGlyph.setDepth(2);
-    this.exitGlyph.setAlpha(0.7);
-
-    // Glowing portal pulsing animation
-    this.tweens.add({
-      targets: this.doorwayGlow,
-      alpha: { from: 0.25, to: 0.65 },
-      scale: { from: 0.9, to: 1.2 },
-      duration: 1300,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
-
-    // Exit chevron floating animation
-    this.tweens.add({
-      targets: this.exitGlyph,
-      y: '-=4',
-      alpha: { from: 0.55, to: 0.9 },
-      duration: 900,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
   }
 
   private createSkidEmitter(): void {
@@ -255,14 +254,14 @@ export class Game extends Scene {
   private createPlayer(): void {
     this.playerFacing = 'UP';
 
-    // 1. Real-time Inverted Mirror Reflection on the Ice Floor
+    // 1. Real-time Inverted Mirror Reflection on the Ice Floor (Depth 9)
     this.playerReflection = this.add.image(0, 0, 'wanderer_up');
     this.playerReflection.setDepth(9);
     this.playerReflection.setTint(0x7dd3fc);
     this.playerReflection.setAlpha(0.28);
     this.playerReflection.setFlipY(true);
 
-    // 2. Main Player Sprite
+    // 2. Main Player Sprite (Depth 10 - Beneath Wall & Lintel Depth 11 & 12)
     this.playerSprite = this.add.image(0, 0, 'wanderer_up');
     this.playerSprite.setDepth(10);
 
@@ -277,6 +276,44 @@ export class Game extends Scene {
     });
   }
 
+  private createHud(): void {
+    this.hudContainer = this.add.container(0, 0);
+    this.hudContainer.setDepth(25);
+
+    this.stageTitleText = this.add
+      .text(0, -12, `NARROW PATH NORTH • STAGE 01`, {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: '#f8fafc',
+        letterSpacing: 2,
+      })
+      .setOrigin(0.5);
+
+    this.stageSubtitleText = this.add
+      .text(0, 10, 'GLACIAL PASSAGE', {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '11px',
+        color: '#38bdf8',
+        letterSpacing: 4,
+      })
+      .setOrigin(0.5);
+
+    this.hintText = this.add
+      .text(0, 30, 'Head North • [W,A,S,D] • Arrows • Swipe to slide', {
+        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontSize: '12px',
+        color: '#64748b',
+      })
+      .setOrigin(0.5);
+
+    this.hudContainer.add([
+      this.stageTitleText,
+      this.stageSubtitleText,
+      this.hintText,
+    ]);
+  }
+
   private createMobileControls(): void {
     this.dpadContainer = this.add.container(0, 0);
 
@@ -286,7 +323,7 @@ export class Game extends Scene {
       label: string,
       direction: Direction
     ): GameObjects.Container => {
-      const bg = this.add.circle(relX, relY, 20, 0x071a2e, 0.4);
+      const bg = this.add.circle(relX, relY, 20, 0x071a2e, 0.45);
       bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
 
       const text = this.add
@@ -312,12 +349,12 @@ export class Game extends Scene {
       });
 
       btnContainer.on('pointerup', () => {
-        bg.setFillStyle(0x071a2e, 0.4);
+        bg.setFillStyle(0x071a2e, 0.45);
         bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
       });
 
       btnContainer.on('pointerout', () => {
-        bg.setFillStyle(0x071a2e, 0.4);
+        bg.setFillStyle(0x071a2e, 0.45);
         bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
       });
 
@@ -330,7 +367,7 @@ export class Game extends Scene {
     const rightBtn = makeButton(40, 0, '▶', 'RIGHT');
 
     this.dpadContainer.add([upBtn, downBtn, leftBtn, rightBtn]);
-    this.dpadContainer.setDepth(20);
+    this.dpadContainer.setDepth(25);
   }
 
   private setupInput(): void {
@@ -375,7 +412,6 @@ export class Game extends Scene {
       return;
     }
 
-    // 1. Update facing direction textures
     this.updateFacingTexture(direction);
 
     const result = calculateMove(this.playerCoord, direction);
@@ -390,13 +426,10 @@ export class Game extends Scene {
       return;
     }
 
-    // 2. Kinetic Skid Particle Spray
+    // Kinetic Skid Spray & Carved Groove
     this.triggerSkidSpray(direction);
-
-    // 3. Carved Ice Skate Groove
     this.spawnSkateGroove(this.playerCoord.col, this.playerCoord.row, direction);
 
-    // 4. Update coordinates
     this.isMoving = true;
     this.playerCoord = result.nextCoord;
 
@@ -413,12 +446,11 @@ export class Game extends Scene {
     const stretchX = isVertical ? baseScale * 0.88 : baseScale * 1.15;
     const stretchY = isVertical ? baseScale * 1.15 : baseScale * 0.88;
 
-    // Subtle momentum tilt on slippery ice
     let tiltAngle = 0;
     if (direction === 'LEFT') tiltAngle = -5;
     else if (direction === 'RIGHT') tiltAngle = 5;
 
-    // Tween Main Player
+    // Move Main Player
     if (this.playerSprite) {
       this.tweens.add({
         targets: this.playerSprite,
@@ -449,7 +481,7 @@ export class Game extends Scene {
       });
     }
 
-    // Tween Mirror Reflection in Parallel
+    // Move Mirror Reflection
     if (this.playerReflection) {
       const reflectionTargetY = targetPos.y + this.tileSize * 0.28;
       this.tweens.add({
@@ -485,7 +517,6 @@ export class Game extends Scene {
     if (!this.skidEmitter || !this.playerSprite) return;
 
     let sprayAngle = 90;
-
     if (direction === 'UP') {
       sprayAngle = 90;
     } else if (direction === 'DOWN') {
@@ -534,7 +565,7 @@ export class Game extends Scene {
     );
 
     const groove = this.add.image(pos.x, pos.y, 'skate_groove');
-    groove.setDepth(2);
+    groove.setDepth(5);
     groove.setScale((this.tileSize / 64) * 0.85);
     groove.setAlpha(0.6);
 
@@ -598,23 +629,17 @@ export class Game extends Scene {
     this.isTransitioning = true;
     this.stage += 1;
 
-    // 1. Walk upward into the northern portal
-    const doorwayPos = gridToWorld(
-      DOOR_COL,
-      DOOR_ROW - 0.75,
-      this.gridOriginX,
-      this.gridOriginY,
-      this.tileSize
-    );
+    // Physical 3D Entrance: Walk upward directly *into* the tunnel
+    // Passing underneath the arch lintel (Depth 12) which occludes the player (Depth 10)!
+    const doorwayTargetY = this.gridOriginY - this.tileSize * 0.55;
 
     if (this.playerSprite) {
       this.tweens.add({
         targets: this.playerSprite,
-        x: doorwayPos.x,
-        y: doorwayPos.y,
+        y: doorwayTargetY,
         alpha: 0.1,
-        scale: (this.tileSize / 48) * 0.7,
-        duration: 160,
+        scale: (this.tileSize / 48) * 0.72,
+        duration: 200,
         ease: 'Quad.easeIn',
       });
     }
@@ -622,23 +647,22 @@ export class Game extends Scene {
     if (this.playerReflection) {
       this.tweens.add({
         targets: this.playerReflection,
-        x: doorwayPos.x,
-        y: doorwayPos.y + this.tileSize * 0.15,
+        y: doorwayTargetY + this.tileSize * 0.12,
         alpha: 0,
         scale: (this.tileSize / 48) * 0.5,
-        duration: 160,
+        duration: 200,
         ease: 'Quad.easeIn',
         onComplete: () => {
-          // 2. Icy camera flash & punch zoom
+          // Camera icy flash & punch zoom
           this.cameras.main.flash(200, 56, 189, 248);
 
-          // 3. Update HUD text
+          // Update HUD
           const stageStr = this.stage < 10 ? `0${this.stage}` : `${this.stage}`;
           if (this.stageTitleText) {
             this.stageTitleText.setText(`NARROW PATH NORTH • STAGE ${stageStr}`);
           }
 
-          // 4. Reset position to bottom row middle column (4, 8) facing UP
+          // Reset position to bottom row middle column (4, 8) facing UP
           this.playerCoord = { col: START_COL, row: START_ROW };
           this.updateFacingTexture('UP');
 
@@ -653,7 +677,7 @@ export class Game extends Scene {
           const baseScale = (this.tileSize / 48) * 0.95;
 
           if (this.playerSprite) {
-            this.playerSprite.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.5);
+            this.playerSprite.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.45);
             this.playerSprite.setAlpha(0);
             this.playerSprite.setScale(baseScale);
 
@@ -672,7 +696,7 @@ export class Game extends Scene {
           }
 
           if (this.playerReflection) {
-            this.playerReflection.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.78);
+            this.playerReflection.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.75);
             this.playerReflection.setAlpha(0);
             this.playerReflection.setScale(baseScale, baseScale * 0.65);
 
@@ -694,60 +718,97 @@ export class Game extends Scene {
   private updateLayout(width: number, height: number): void {
     this.cameras.resize(width, height);
 
-    // Calculate maximum available space for 9x9 grid
+    // Calculate maximum available space for 9x9 grid + back wall + front cliff
     const hudReservedHeight = 110;
-    const controlsReservedHeight = height < 600 ? 80 : 110;
+    const controlsReservedHeight = height < 600 ? 76 : 100;
     const availableWidth = width - 24;
+    // Extra vertical buffer for 3D wall above and cliff below
     const availableHeight = height - hudReservedHeight - controlsReservedHeight;
 
     const computedTile = Math.floor(
-      Math.min(availableWidth / GRID_COLS, availableHeight / (GRID_ROWS + 1))
+      Math.min(availableWidth / GRID_COLS, availableHeight / (GRID_ROWS + 2.2))
     );
 
     // Crisp tile boundaries
-    this.tileSize = Math.max(26, Math.min(58, computedTile));
+    this.tileSize = Math.max(24, Math.min(54, computedTile));
 
     const totalGridWidth = this.tileSize * GRID_COLS;
     const totalGridHeight = this.tileSize * GRID_ROWS;
 
     this.gridOriginX = Math.round((width - totalGridWidth) / 2);
-    this.gridOriginY = Math.round(hudReservedHeight * 0.8);
+    // Position grid to allow ample space for the northern back wall above row 0
+    this.gridOriginY = Math.round(hudReservedHeight * 0.8 + this.tileSize * 1.15);
 
-    // 1. Draw Monolithic Glacial Slab Pedestal
+    // 1. Draw Monolithic Glacial Base Slab Pedestal (Depth 1)
     if (this.slabGfx) {
       this.slabGfx.clear();
-      // Drop shadow
-      this.slabGfx.fillStyle(0x02050c, 0.75);
+      // Cavern shadow behind diorama
+      this.slabGfx.fillStyle(0x010308, 0.85);
       this.slabGfx.fillRoundedRect(
-        this.gridOriginX - 7,
-        this.gridOriginY - 5,
-        totalGridWidth + 14,
-        totalGridHeight + 14,
+        this.gridOriginX - 8,
+        this.gridOriginY - this.tileSize * 0.95,
+        totalGridWidth + 16,
+        totalGridHeight + this.tileSize * 1.6,
         14
       );
 
-      // Deep frozen lake pedestal body
-      this.slabGfx.fillStyle(0x051322, 0.95);
+      // Deep frozen bedrock core
+      this.slabGfx.fillStyle(0x051322, 0.98);
       this.slabGfx.fillRoundedRect(
-        this.gridOriginX - 8,
-        this.gridOriginY - 8,
-        totalGridWidth + 16,
-        totalGridHeight + 16,
-        12
-      );
-
-      // Frosted ice perimeter border
-      this.slabGfx.lineStyle(1.5, 0x38bdf8, 0.4);
-      this.slabGfx.strokeRoundedRect(
-        this.gridOriginX - 8,
-        this.gridOriginY - 8,
-        totalGridWidth + 16,
-        totalGridHeight + 16,
+        this.gridOriginX - 6,
+        this.gridOriginY - this.tileSize * 0.9,
+        totalGridWidth + 12,
+        totalGridHeight + this.tileSize * 1.5,
         12
       );
     }
 
-    // 2. Update Specular Sheen Mask & Sweep Animation
+    const tileScale = this.tileSize / 64;
+
+    // 2. Position Northern Retaining Wall & Portal
+    let wallIndex = 0;
+    for (let c = 0; c < GRID_COLS; c++) {
+      const colX = this.gridOriginX + (c + 0.5) * this.tileSize;
+      const wallY = this.gridOriginY - this.tileSize * 0.5;
+
+      if (c === DOOR_COL) {
+        // Position Recessed Tunnel Interior Chamber (Depth 2)
+        if (this.tunnelInterior) {
+          this.tunnelInterior.setPosition(colX, wallY - this.tileSize * 0.05);
+          this.tunnelInterior.setScale(tileScale * 1.25);
+        }
+        if (this.tunnelGlow) {
+          this.tunnelGlow.setPosition(colX, wallY - this.tileSize * 0.05);
+          this.tunnelGlow.setRadius(this.tileSize * 0.5);
+        }
+        // Position Front Arch Lintel (Depth 12 - In FRONT of player)
+        if (this.tunnelLintel) {
+          this.tunnelLintel.setPosition(colX, wallY - this.tileSize * 0.15);
+          this.tunnelLintel.setScale(tileScale * 1.25);
+        }
+      } else {
+        // Position stone wall segment
+        const wallSeg = this.wallSprites[wallIndex];
+        if (wallSeg) {
+          wallSeg.setPosition(colX, wallY);
+          wallSeg.setScale(tileScale, tileScale * 1.05);
+          wallIndex++;
+        }
+      }
+    }
+
+    // 3. Position 3D Front Cliff Face with Icicles below row 8
+    const cliffY = this.gridOriginY + totalGridHeight + this.tileSize * 0.22;
+    for (let c = 0; c < GRID_COLS; c++) {
+      const cliff = this.cliffSprites[c];
+      if (cliff) {
+        const colX = this.gridOriginX + (c + 0.5) * this.tileSize;
+        cliff.setPosition(colX, cliffY);
+        cliff.setScale(tileScale, tileScale * 0.95);
+      }
+    }
+
+    // 4. Update Specular Sheen Mask & Sweep Animation
     if (this.sheenMaskGfx) {
       this.sheenMaskGfx.clear();
       this.sheenMaskGfx.fillStyle(0xffffff, 1);
@@ -756,7 +817,7 @@ export class Game extends Scene {
         this.gridOriginY,
         totalGridWidth,
         totalGridHeight,
-        6
+        4
       );
     }
 
@@ -774,14 +835,7 @@ export class Game extends Scene {
       });
     }
 
-    // 3. HUD Position
-    if (this.hudContainer) {
-      this.hudContainer.setPosition(width / 2, 40);
-    }
-
-    // 4. Position and scale 9x9 tiles
-    const tileScale = this.tileSize / 64;
-
+    // 5. Position and scale 9x9 tiles (Depth 3)
     for (let r = 0; r < GRID_ROWS; r++) {
       for (let c = 0; c < GRID_COLS; c++) {
         const tile = this.tileSprites[r]?.[c];
@@ -799,7 +853,7 @@ export class Game extends Scene {
       }
     }
 
-    // 5. Position Doorway & Exit Glyph at (DOOR_COL, DOOR_ROW)
+    // 6. Position Exit Threshold Glyph on tile (4, 0)
     const doorWorld = gridToWorld(
       DOOR_COL,
       DOOR_ROW,
@@ -808,22 +862,12 @@ export class Game extends Scene {
       this.tileSize
     );
 
-    if (this.doorwayImage) {
-      this.doorwayImage.setPosition(doorWorld.x, doorWorld.y - this.tileSize * 0.14);
-      this.doorwayImage.setScale(tileScale * 0.95);
-    }
-
-    if (this.doorwayGlow) {
-      this.doorwayGlow.setPosition(doorWorld.x, doorWorld.y - this.tileSize * 0.14);
-      this.doorwayGlow.setRadius(this.tileSize * 0.45);
-    }
-
     if (this.exitGlyph) {
       this.exitGlyph.setPosition(doorWorld.x, doorWorld.y);
       this.exitGlyph.setScale(tileScale * 0.75);
     }
 
-    // 6. Position Player & Mirror Reflection
+    // 7. Position Player & Mirror Reflection
     const playerWorld = gridToWorld(
       this.playerCoord.col,
       this.playerCoord.row,
@@ -848,11 +892,16 @@ export class Game extends Scene {
       this.playerReflection.setScale(basePlayerScale, basePlayerScale * 0.65);
     }
 
-    // 7. Position Minimalist D-Pad
+    // 8. HUD Position
+    if (this.hudContainer) {
+      this.hudContainer.setPosition(width / 2, 38);
+    }
+
+    // 9. Position Minimalist D-Pad
     if (this.dpadContainer) {
       const dpadY = Math.min(
-        height - 48,
-        this.gridOriginY + totalGridHeight + 48
+        height - 44,
+        cliffY + this.tileSize * 0.75
       );
       this.dpadContainer.setPosition(width / 2, dpadY);
       const dpadScale = Math.min(1, width / 440);
