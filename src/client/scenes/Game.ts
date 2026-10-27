@@ -92,9 +92,9 @@ export class Game extends Scene {
     const { width, height } = this.scale;
     this.cameras.main.setBackgroundColor(0x040810);
 
-    // 1. Ambient Arctic Snow
+    // 1. Ambient Arctic Snow (Depth 0 - strictly in background behind HUD)
     if (this.textures.exists('snowflake')) {
-      this.add.particles(0, 0, 'snowflake', {
+      const snow = this.add.particles(0, 0, 'snowflake', {
         x: { min: -50, max: 2000 },
         y: -10,
         lifespan: 6000,
@@ -103,6 +103,7 @@ export class Game extends Scene {
         scale: { min: 0.3, max: 0.8 },
         alpha: { start: 0.5, end: 0.05 },
       });
+      snow.setDepth(0);
     }
 
     // 2. Monolithic Glacial Base Slab Graphics (Depth 1)
@@ -149,7 +150,13 @@ export class Game extends Scene {
   private createCliffFace(): void {
     this.cliffSprites = [];
     for (let c = 0; c < GRID_COLS; c++) {
-      const cliff = this.add.image(0, 0, 'cliff_face');
+      const key =
+        c === 0
+          ? 'cliff_face_left'
+          : c === GRID_COLS - 1
+            ? 'cliff_face_right'
+            : 'cliff_face_mid';
+      const cliff = this.add.image(0, 0, key);
       cliff.setDepth(1);
       this.cliffSprites.push(cliff);
     }
@@ -181,7 +188,13 @@ export class Game extends Scene {
         // Doorway column has the tunnel lintel instead
         continue;
       }
-      const wall = this.add.image(0, 0, 'wall_segment');
+      const key =
+        c === 0
+          ? 'wall_tower_left'
+          : c === GRID_COLS - 1
+            ? 'wall_tower_right'
+            : 'wall_segment';
+      const wall = this.add.image(0, 0, key);
       wall.setDepth(11);
       this.wallSprites.push(wall);
     }
@@ -216,7 +229,18 @@ export class Game extends Scene {
     for (let r = 0; r < GRID_ROWS; r++) {
       const rowArr: GameObjects.Image[] = [];
       for (let c = 0; c < GRID_COLS; c++) {
-        const tile = this.add.image(0, 0, 'ice_tile');
+        // Deterministic pseudo-random distribution across 4 crystal variants
+        const hash = (c * 17 + r * 31 + (c ^ r) * 7) % 100;
+        let variantKey = 'ice_tile_0';
+        if (hash < 20) {
+          variantKey = 'ice_tile_1';
+        } else if (hash < 35) {
+          variantKey = 'ice_tile_2';
+        } else if (hash < 50) {
+          variantKey = 'ice_tile_3';
+        }
+
+        const tile = this.add.image(0, 0, variantKey);
         this.gridContainer.add(tile);
         rowArr.push(tile);
       }
@@ -774,37 +798,38 @@ export class Game extends Scene {
       if (c === DOOR_COL) {
         // Position Recessed Tunnel Interior Chamber (Depth 2)
         if (this.tunnelInterior) {
-          this.tunnelInterior.setPosition(colX, wallY - this.tileSize * 0.05);
-          this.tunnelInterior.setScale(tileScale * 1.25);
+          this.tunnelInterior.setPosition(colX, wallY - this.tileSize * 0.08);
+          this.tunnelInterior.setScale(tileScale * 1.15, tileScale * 1.15);
         }
         if (this.tunnelGlow) {
-          this.tunnelGlow.setPosition(colX, wallY - this.tileSize * 0.05);
+          this.tunnelGlow.setPosition(colX, wallY - this.tileSize * 0.08);
           this.tunnelGlow.setRadius(this.tileSize * 0.5);
         }
         // Position Front Arch Lintel (Depth 12 - In FRONT of player)
+        // Flush with the wall segments so the top snowline is unbroken!
         if (this.tunnelLintel) {
-          this.tunnelLintel.setPosition(colX, wallY - this.tileSize * 0.15);
-          this.tunnelLintel.setScale(tileScale * 1.25);
+          this.tunnelLintel.setPosition(colX, wallY);
+          this.tunnelLintel.setScale(tileScale * 1.15, tileScale);
         }
       } else {
-        // Position stone wall segment
+        // Position stone wall segment / corner buttress tower
         const wallSeg = this.wallSprites[wallIndex];
         if (wallSeg) {
           wallSeg.setPosition(colX, wallY);
-          wallSeg.setScale(tileScale, tileScale * 1.05);
+          wallSeg.setScale(tileScale);
           wallIndex++;
         }
       }
     }
 
     // 3. Position 3D Front Cliff Face with Icicles below row 8
-    const cliffY = this.gridOriginY + totalGridHeight + this.tileSize * 0.22;
+    const cliffY = this.gridOriginY + totalGridHeight + this.tileSize * 0.28;
     for (let c = 0; c < GRID_COLS; c++) {
       const cliff = this.cliffSprites[c];
       if (cliff) {
         const colX = this.gridOriginX + (c + 0.5) * this.tileSize;
         cliff.setPosition(colX, cliffY);
-        cliff.setScale(tileScale, tileScale * 0.95);
+        cliff.setScale(tileScale);
       }
     }
 
