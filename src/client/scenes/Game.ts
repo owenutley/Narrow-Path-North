@@ -1,4 +1,4 @@
-import { Scene, GameObjects, Structs, Geom, Input } from 'phaser';
+import { Scene, GameObjects, Structs, Input } from 'phaser';
 import type { GridCoord, Direction } from '../game/types';
 import {
   GRID_COLS,
@@ -46,8 +46,6 @@ export class Game extends Scene {
   // HUD Elements
   private hudContainer: GameObjects.Container | null = null;
   private stageTitleText: GameObjects.Text | null = null;
-  private stageSubtitleText: GameObjects.Text | null = null;
-  private hintText: GameObjects.Text | null = null;
   private dpadContainer: GameObjects.Container | null = null;
 
   // Touch Tracking
@@ -83,8 +81,6 @@ export class Game extends Scene {
 
     this.hudContainer = null;
     this.stageTitleText = null;
-    this.stageSubtitleText = null;
-    this.hintText = null;
     this.dpadContainer = null;
   }
 
@@ -217,16 +213,6 @@ export class Game extends Scene {
     // 2. Main Player Sprite (Depth 10 - Beneath Wall & Lintel Depth 11 & 12)
     this.playerSprite = this.add.image(0, 0, 'wanderer_up');
     this.playerSprite.setDepth(10);
-
-    // Subtle breathing / idle hover tween
-    this.tweens.add({
-      targets: this.playerSprite,
-      scaleY: { from: 1, to: 0.96 },
-      duration: 800,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut',
-    });
   }
 
   private createHud(): void {
@@ -234,37 +220,16 @@ export class Game extends Scene {
     this.hudContainer.setDepth(25);
 
     this.stageTitleText = this.add
-      .text(0, -12, `NARROW PATH NORTH • STAGE 01`, {
+      .text(0, 0, `NARROW PATH NORTH • STAGE 01`, {
         fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '17px',
+        fontSize: '16px',
         fontStyle: 'bold',
         color: '#f8fafc',
         letterSpacing: 2,
       })
       .setOrigin(0.5);
 
-    this.stageSubtitleText = this.add
-      .text(0, 10, 'GLACIAL PASSAGE', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '11px',
-        color: '#38bdf8',
-        letterSpacing: 4,
-      })
-      .setOrigin(0.5);
-
-    this.hintText = this.add
-      .text(0, 30, 'Head North • [W,A,S,D] • Arrows • Swipe to slide', {
-        fontFamily: 'system-ui, -apple-system, sans-serif',
-        fontSize: '12px',
-        color: '#64748b',
-      })
-      .setOrigin(0.5);
-
-    this.hudContainer.add([
-      this.stageTitleText,
-      this.stageSubtitleText,
-      this.hintText,
-    ]);
+    this.hudContainer.add(this.stageTitleText);
   }
 
   private createMobileControls(): void {
@@ -275,30 +240,23 @@ export class Game extends Scene {
       relY: number,
       label: string,
       direction: Direction
-    ): GameObjects.Container => {
-      // Container positioned at exact button offset with centered hit area
-      const btnContainer = this.add.container(relX, relY);
-      btnContainer.setSize(48, 48);
-
-      const bg = this.add.circle(0, 0, 22, 0x071a2e, 0.65);
+    ): void => {
+      // Direct Arc circle primitive with 1:1 exact hit testing
+      const bg = this.add.circle(relX, relY, 24, 0x071a2e, 0.65);
       bg.setStrokeStyle(1.5, 0x38bdf8, 0.4);
+      bg.setInteractive({ useHandCursor: true });
 
       const text = this.add
-        .text(0, 0, label, {
+        .text(relX, relY, label, {
           fontFamily: 'system-ui, -apple-system, sans-serif',
           fontSize: '16px',
           fontStyle: 'bold',
           color: '#e2e8f0',
         })
         .setOrigin(0.5);
+      text.disableInteractive();
 
-      btnContainer.add([bg, text]);
-      btnContainer.setInteractive(
-        new Geom.Circle(0, 0, 24),
-        Geom.Circle.Contains
-      );
-
-      btnContainer.on('pointerdown', () => {
+      bg.on('pointerdown', () => {
         bg.setFillStyle(0x0284c7, 0.9);
         bg.setStrokeStyle(2, 0x7dd3fc, 0.95);
         this.heldDirection = direction;
@@ -313,18 +271,17 @@ export class Game extends Scene {
         }
       };
 
-      btnContainer.on('pointerup', resetBtn);
-      btnContainer.on('pointerout', resetBtn);
+      bg.on('pointerup', resetBtn);
+      bg.on('pointerout', resetBtn);
 
-      return btnContainer;
+      this.dpadContainer?.add([bg, text]);
     };
 
-    const upBtn = makeButton(0, -32, '▲', 'UP');
-    const downBtn = makeButton(0, 32, '▼', 'DOWN');
-    const leftBtn = makeButton(-44, 0, '◀', 'LEFT');
-    const rightBtn = makeButton(44, 0, '▶', 'RIGHT');
+    makeButton(0, -34, '▲', 'UP');
+    makeButton(0, 34, '▼', 'DOWN');
+    makeButton(-46, 0, '◀', 'LEFT');
+    makeButton(46, 0, '▶', 'RIGHT');
 
-    this.dpadContainer.add([upBtn, downBtn, leftBtn, rightBtn]);
     this.dpadContainer.setDepth(25);
   }
 
@@ -779,7 +736,7 @@ export class Game extends Scene {
     this.cameras.resize(width, height);
 
     // Calculate maximum available space for 9x9 grid + back wall with dedicated control clearance
-    const hudReservedHeight = 90;
+    const hudReservedHeight = 70;
     const controlsReservedHeight = 115;
     const availableWidth = width - 28;
     const availableHeight = height - hudReservedHeight - controlsReservedHeight - 16;
@@ -789,14 +746,14 @@ export class Game extends Scene {
     );
 
     // Crisp tile boundaries
-    this.tileSize = Math.max(22, Math.min(50, computedTile));
+    this.tileSize = Math.max(20, Math.min(52, computedTile));
 
     const totalGridWidth = this.tileSize * GRID_COLS;
     const totalGridHeight = this.tileSize * GRID_ROWS;
 
     this.gridOriginX = Math.round((width - totalGridWidth) / 2);
     // Position grid to allow ample space for the northern back wall above row 0
-    this.gridOriginY = Math.round(hudReservedHeight * 0.75 + this.tileSize * 1.1);
+    this.gridOriginY = Math.round(hudReservedHeight * 0.65 + this.tileSize * 1.05);
 
     // 1. Draw Unified Glacial Ice Sheet on Monolithic Base Slab (Depth 1)
     if (this.slabGfx) {
@@ -975,9 +932,9 @@ export class Game extends Scene {
       this.playerReflection.setScale(basePlayerScale, basePlayerScale * 0.65);
     }
 
-    // 5. HUD Position
+    // 5. HUD Position (cleanly positioned with clearance above the wall)
     if (this.hudContainer) {
-      this.hudContainer.setPosition(width / 2, 38);
+      this.hudContainer.setPosition(width / 2, 28);
     }
 
     // 6. Position Minimalist D-Pad (guaranteed dedicated clearance below the ice sheet)
