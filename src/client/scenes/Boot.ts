@@ -90,115 +90,174 @@ export class Boot extends Scene {
       gfx.generateTexture('wall_segment', 64, 64);
     }
 
-    // 2b. Recessed Gateway Tunnel Interior (80x80, Depth 2 - Behind player)
+    // 2b. Recessed Gateway Tunnel Interior (80x78, Depth 2 - Behind player)
     if (!this.textures.exists('tunnel_interior')) {
       gfx.clear();
-      // Dark mountain tunnel chamber
+      // Dark mountain tunnel chamber (enclosed strictly beneath lintel pediment)
       gfx.fillStyle(0x02050d, 1);
-      gfx.fillRoundedRect(2, 0, 76, 80, 4);
+      gfx.beginPath();
+      gfx.moveTo(4, 78);
+      gfx.lineTo(4, 20);
+      gfx.lineTo(20, 12);
+      gfx.lineTo(40, 9);
+      gfx.lineTo(60, 12);
+      gfx.lineTo(76, 20);
+      gfx.lineTo(76, 78);
+      gfx.closePath();
+      gfx.fillPath();
 
       // Left perspective wall jamb
       gfx.fillStyle(0x0b1726, 1);
       gfx.beginPath();
-      gfx.moveTo(2, 80);
-      gfx.lineTo(20, 36);
-      gfx.lineTo(20, 12);
-      gfx.lineTo(2, 4);
+      gfx.moveTo(4, 78);
+      gfx.lineTo(20, 42);
+      gfx.lineTo(20, 22);
+      gfx.lineTo(4, 18);
       gfx.closePath();
       gfx.fillPath();
 
       // Right perspective wall jamb
       gfx.beginPath();
-      gfx.moveTo(78, 80);
-      gfx.lineTo(60, 36);
-      gfx.lineTo(60, 12);
-      gfx.lineTo(78, 4);
+      gfx.moveTo(76, 78);
+      gfx.lineTo(60, 42);
+      gfx.lineTo(60, 22);
+      gfx.lineTo(76, 18);
       gfx.closePath();
       gfx.fillPath();
 
       // Deep glowing mystical portal aperture in distance
       gfx.fillStyle(0x0284c7, 0.85);
-      gfx.fillRoundedRect(22, 14, 36, 60, 6);
+      gfx.fillRoundedRect(22, 22, 36, 50, 6);
 
       gfx.fillStyle(0x38bdf8, 0.95);
-      gfx.fillRoundedRect(26, 18, 28, 52, 4);
+      gfx.fillRoundedRect(26, 26, 28, 42, 4);
 
       gfx.fillStyle(0xffffff, 0.98);
-      gfx.fillRoundedRect(32, 22, 16, 46, 3);
+      gfx.fillRoundedRect(32, 30, 16, 34, 3);
 
       // Perspective stone threshold ramp
       gfx.fillStyle(0x071626, 0.95);
       gfx.beginPath();
-      gfx.moveTo(2, 80);
-      gfx.lineTo(22, 72);
-      gfx.lineTo(58, 72);
-      gfx.lineTo(78, 80);
+      gfx.moveTo(4, 78);
+      gfx.lineTo(22, 70);
+      gfx.lineTo(58, 70);
+      gfx.lineTo(76, 78);
       gfx.closePath();
       gfx.fillPath();
 
-      gfx.generateTexture('tunnel_interior', 80, 80);
+      gfx.generateTexture('tunnel_interior', 80, 78);
     }
 
-    // 2c. Grand Mountain Stone Arch Lintel (80x64, Depth 12 - In FRONT of player)
+    // 2c. Option B: Grand Mountain Stone Gatehouse Lintel with Crowning Snowdrift (80x78, Depth 12 - In FRONT of player)
     if (!this.textures.exists('tunnel_lintel')) {
       gfx.clear();
-      // Top snow crust (flush at 8px matching mid-wall height)
+
+      // Basalt stone pediment core
+      gfx.fillStyle(0x0a1220, 1);
+      gfx.beginPath();
+      gfx.moveTo(0, 78);
+      gfx.lineTo(0, 14);
+      gfx.lineTo(14, 14);
+      gfx.lineTo(28, 5);
+      gfx.lineTo(40, 2);
+      gfx.lineTo(52, 5);
+      gfx.lineTo(66, 14);
+      gfx.lineTo(80, 14);
+      gfx.lineTo(80, 78);
+      gfx.closePath();
+      gfx.fillPath();
+
+      // Crowning Arched Snowdrift across the elevated gatehouse
       gfx.fillStyle(0xf1f5f9, 0.95);
-      gfx.fillRect(0, 0, 80, 8);
+      gfx.beginPath();
+      gfx.moveTo(0, 14);
+      gfx.lineTo(14, 14);
+      gfx.lineTo(28, 5);
+      gfx.lineTo(40, 2);
+      gfx.lineTo(52, 5);
+      gfx.lineTo(66, 14);
+      gfx.lineTo(80, 14);
+      gfx.lineTo(80, 21);
+      gfx.lineTo(66, 21);
+      gfx.lineTo(52, 12);
+      gfx.lineTo(40, 9);
+      gfx.lineTo(28, 12);
+      gfx.lineTo(14, 21);
+      gfx.lineTo(0, 21);
+      gfx.closePath();
+      gfx.fillPath();
+
+      // Frost sub-crest line
       gfx.fillStyle(0x38bdf8, 0.35);
-      gfx.fillRect(0, 6, 80, 2);
+      gfx.beginPath();
+      gfx.moveTo(0, 20);
+      gfx.lineTo(14, 20);
+      gfx.lineTo(28, 11);
+      gfx.lineTo(40, 8);
+      gfx.lineTo(52, 11);
+      gfx.lineTo(66, 20);
+      gfx.lineTo(80, 20);
+      gfx.lineTo(80, 23);
+      gfx.lineTo(66, 23);
+      gfx.lineTo(52, 14);
+      gfx.lineTo(40, 11);
+      gfx.lineTo(28, 14);
+      gfx.lineTo(14, 23);
+      gfx.lineTo(0, 23);
+      gfx.closePath();
+      gfx.fillPath();
 
       // Left and right stone columns flanking the arch
       gfx.fillStyle(0x111c2e, 1);
-      gfx.fillRect(0, 8, 14, 56);
-      gfx.fillRect(66, 8, 14, 56);
+      gfx.fillRect(0, 22, 14, 56);
+      gfx.fillRect(66, 22, 14, 56);
 
       gfx.fillStyle(0x17263d, 1);
-      gfx.fillRect(2, 10, 10, 24);
-      gfx.fillRect(68, 10, 10, 24);
-      gfx.fillRect(2, 36, 10, 24);
-      gfx.fillRect(68, 36, 10, 24);
+      gfx.fillRect(2, 24, 10, 24);
+      gfx.fillRect(68, 24, 10, 24);
+      gfx.fillRect(2, 50, 10, 24);
+      gfx.fillRect(68, 50, 10, 24);
 
       // Arch lintel stone beam across top
       gfx.fillStyle(0x15243a, 1);
-      gfx.fillRect(14, 8, 52, 26);
+      gfx.fillRect(14, 22, 52, 26);
 
       // Arched voussoir stone curve
       gfx.lineStyle(3, 0x1e3352, 1);
       gfx.beginPath();
-      gfx.arc(40, 36, 26, Math.PI, 0, false);
+      gfx.arc(40, 48, 26, Math.PI, 0, false);
       gfx.strokePath();
 
       // Frost trim around arch opening
       gfx.lineStyle(1.5, 0x38bdf8, 0.7);
       gfx.beginPath();
-      gfx.arc(40, 36, 27, Math.PI, 0, false);
+      gfx.arc(40, 48, 27, Math.PI, 0, false);
       gfx.strokePath();
 
       // Carved radiating stone wedge lines (voussoirs)
       gfx.lineStyle(1.5, 0x090f1b, 0.8);
-      gfx.lineBetween(22, 22, 16, 14);
-      gfx.lineBetween(31, 14, 28, 8);
-      gfx.lineBetween(49, 14, 52, 8);
-      gfx.lineBetween(58, 22, 64, 14);
+      gfx.lineBetween(22, 34, 16, 26);
+      gfx.lineBetween(31, 26, 28, 20);
+      gfx.lineBetween(49, 26, 52, 20);
+      gfx.lineBetween(58, 34, 64, 26);
 
       // Majestic Runic Keystone at apex
       gfx.fillStyle(0x1e3b5e, 1);
       gfx.beginPath();
-      gfx.moveTo(33, 8);
-      gfx.lineTo(47, 8);
-      gfx.lineTo(44, 25);
-      gfx.lineTo(36, 25);
+      gfx.moveTo(33, 20);
+      gfx.lineTo(47, 20);
+      gfx.lineTo(44, 37);
+      gfx.lineTo(36, 37);
       gfx.closePath();
       gfx.fillPath();
 
       // Glowing rune inside keystone
       gfx.fillStyle(0x38bdf8, 1);
-      gfx.fillCircle(40, 16, 4.5);
+      gfx.fillCircle(40, 28, 4.5);
       gfx.fillStyle(0xffffff, 1);
-      gfx.fillCircle(40, 16, 2);
+      gfx.fillCircle(40, 28, 2);
 
-      gfx.generateTexture('tunnel_lintel', 80, 64);
+      gfx.generateTexture('tunnel_lintel', 80, 78);
     }
 
     // -------------------------------------------------------------

@@ -867,20 +867,21 @@ export class Game extends Scene {
       const wallY = this.gridOriginY - this.tileSize * 0.5;
 
       if (c === DOOR_COL) {
-        // Position Recessed Tunnel Interior Chamber (Depth 2)
+        // Option B: Grand Mountain Gatehouse with Crowning Snowdrift
+        // Bottom edge aligns with the wall bottom on the ice floor; arch crowns naturally above
+        const doorCenterY = wallY - 7 * tileScale;
+
         if (this.tunnelInterior) {
-          this.tunnelInterior.setPosition(colX, wallY - this.tileSize * 0.08);
-          this.tunnelInterior.setScale(tileScale * 1.15, tileScale * 1.15);
+          this.tunnelInterior.setPosition(colX, doorCenterY);
+          this.tunnelInterior.setScale(tileScale);
         }
         if (this.tunnelGlow) {
-          this.tunnelGlow.setPosition(colX, wallY - this.tileSize * 0.08);
-          this.tunnelGlow.setRadius(this.tileSize * 0.5);
+          this.tunnelGlow.setPosition(colX, doorCenterY + 4 * tileScale);
+          this.tunnelGlow.setRadius(this.tileSize * 0.45);
         }
-        // Position Front Arch Lintel (Depth 12 - In FRONT of player)
-        // Flush with the wall segments so the top snowline is unbroken!
         if (this.tunnelLintel) {
-          this.tunnelLintel.setPosition(colX, wallY);
-          this.tunnelLintel.setScale(tileScale * 1.15, tileScale);
+          this.tunnelLintel.setPosition(colX, doorCenterY);
+          this.tunnelLintel.setScale(tileScale);
         }
       } else {
         // Position stone wall segment

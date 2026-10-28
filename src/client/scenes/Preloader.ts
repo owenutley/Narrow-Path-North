@@ -36,12 +36,11 @@ export class Preloader extends Scene {
   }
 
   preload(): void {
-    this.load.image('logo', 'assets/logo.png');
-    this.load.image('background', 'assets/bg.png');
+    // Assets are procedurally generated in Boot scene
   }
 
   create(): void {
-    this.scene.start('MainMenu');
+    this.scene.start('Game');
   }
 }
 

@@ -2,7 +2,6 @@ import * as Phaser from 'phaser';
 import { AUTO, Game } from 'phaser';
 import { Boot } from './scenes/Boot';
 import { Preloader } from './scenes/Preloader';
-import { MainMenu } from './scenes/MainMenu';
 import { Game as MainGame } from './scenes/Game';
 import { GameOver } from './scenes/GameOver';
 
@@ -16,7 +15,7 @@ const config: Phaser.Types.Core.GameConfig = {
     width: 1024,
     height: 768,
   },
-  scene: [Boot, Preloader, MainMenu, MainGame, GameOver],
+  scene: [Boot, Preloader, MainGame, GameOver],
 };
 
 export const startGame = (parent: string): Game => {
