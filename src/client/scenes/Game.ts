@@ -11,12 +11,18 @@ import {
   calculateMove,
 } from '../game/gridConfig';
 
+const BUFFER_WINDOW_MS = 260;
+
 export class Game extends Scene {
   private playerCoord: GridCoord = { col: START_COL, row: START_ROW };
   private playerFacing: Direction = 'UP';
   private stage: number = 1;
   private isMoving: boolean = false;
   private isTransitioning: boolean = false;
+
+  // Input Buffering & Move Queuing
+  private queuedDirection: Direction | null = null;
+  private queuedTimestamp: number = 0;
 
   private tileSize: number = 48;
   private gridOriginX: number = 0;
@@ -63,6 +69,8 @@ export class Game extends Scene {
     this.stage = 1;
     this.isMoving = false;
     this.isTransitioning = false;
+    this.queuedDirection = null;
+    this.queuedTimestamp = 0;
 
     this.slabGfx = null;
     this.cliffSprites = [];
@@ -432,20 +440,33 @@ export class Game extends Scene {
   }
 
   private handleMove(direction: Direction): void {
-    if (this.isMoving || this.isTransitioning) {
+    if (this.isTransitioning) {
       return;
     }
 
+    if (this.isMoving) {
+      // Buffer the move with fresh timestamp
+      this.queuedDirection = direction;
+      this.queuedTimestamp = this.time.now;
+      return;
+    }
+
+    this.executeMove(direction);
+  }
+
+  private executeMove(direction: Direction): void {
     this.updateFacingTexture(direction);
 
     const result = calculateMove(this.playerCoord, direction);
 
     if (!result.valid) {
+      this.queuedDirection = null;
       this.playBlockedBump(direction);
       return;
     }
 
     if (result.isExit) {
+      this.queuedDirection = null;
       this.advanceStage();
       return;
     }
@@ -474,6 +495,8 @@ export class Game extends Scene {
     if (direction === 'LEFT') tiltAngle = -5;
     else if (direction === 'RIGHT') tiltAngle = 5;
 
+    const slideDuration = 100;
+
     // Move Main Player
     if (this.playerSprite) {
       this.tweens.add({
@@ -483,24 +506,10 @@ export class Game extends Scene {
         scaleX: stretchX,
         scaleY: stretchY,
         angle: tiltAngle,
-        duration: 110,
+        duration: slideDuration,
         ease: 'Quad.easeOut',
         onComplete: () => {
-          if (this.playerSprite) {
-            this.tweens.add({
-              targets: this.playerSprite,
-              scaleX: baseScale,
-              scaleY: baseScale,
-              angle: 0,
-              duration: 70,
-              ease: 'Back.easeOut',
-              onComplete: () => {
-                this.isMoving = false;
-              },
-            });
-          } else {
-            this.isMoving = false;
-          }
+          this.onSlideComplete(baseScale);
         },
       });
     }
@@ -515,25 +524,76 @@ export class Game extends Scene {
         scaleX: stretchX,
         scaleY: stretchY * 0.65,
         angle: -tiltAngle * 0.5,
-        duration: 110,
+        duration: slideDuration,
         ease: 'Quad.easeOut',
-        onComplete: () => {
-          if (this.playerReflection) {
-            this.tweens.add({
-              targets: this.playerReflection,
-              scaleX: baseScale,
-              scaleY: baseScale * 0.65,
-              angle: 0,
-              duration: 70,
-              ease: 'Back.easeOut',
-            });
-          }
-        },
       });
     }
 
     if (!this.playerSprite && !this.playerReflection) {
       this.isMoving = false;
+    }
+  }
+
+  private onSlideComplete(baseScale: number): void {
+    const now = this.time.now;
+    const hasFreshQueue =
+      this.queuedDirection !== null &&
+      now - this.queuedTimestamp <= BUFFER_WINDOW_MS;
+
+    if (hasFreshQueue && this.queuedDirection !== null) {
+      const nextDir = this.queuedDirection;
+      this.queuedDirection = null;
+
+      const nextResult = calculateMove(this.playerCoord, nextDir);
+      if (nextResult.valid) {
+        // Continuous glide chaining! Immediately execute next slide without stopping to settle
+        this.executeMove(nextDir);
+        return;
+      }
+    }
+
+    // No queued move (or blocked next move): play smooth settle bounce into idle
+    this.queuedDirection = null;
+
+    if (this.playerSprite) {
+      this.tweens.add({
+        targets: this.playerSprite,
+        scaleX: baseScale,
+        scaleY: baseScale,
+        angle: 0,
+        duration: 65,
+        ease: 'Back.easeOut',
+        onComplete: () => {
+          this.isMoving = false;
+          this.checkQueuedMove();
+        },
+      });
+    } else {
+      this.isMoving = false;
+    }
+
+    if (this.playerReflection) {
+      this.tweens.add({
+        targets: this.playerReflection,
+        scaleX: baseScale,
+        scaleY: baseScale * 0.65,
+        angle: 0,
+        duration: 65,
+        ease: 'Back.easeOut',
+      });
+    }
+  }
+
+  private checkQueuedMove(): void {
+    if (this.isMoving || this.isTransitioning) return;
+    const now = this.time.now;
+    if (
+      this.queuedDirection !== null &&
+      now - this.queuedTimestamp <= BUFFER_WINDOW_MS
+    ) {
+      const dir = this.queuedDirection;
+      this.queuedDirection = null;
+      this.executeMove(dir);
     }
   }
 
@@ -612,6 +672,7 @@ export class Game extends Scene {
   }
 
   private playBlockedBump(direction: Direction): void {
+    this.queuedDirection = null;
     if (!this.playerSprite) return;
 
     let nudgeX = 0;
@@ -651,6 +712,7 @@ export class Game extends Scene {
 
   private advanceStage(): void {
     this.isTransitioning = true;
+    this.queuedDirection = null;
     this.stage += 1;
 
     // Physical 3D Entrance: Walk upward directly *into* the tunnel
