@@ -20,7 +20,9 @@ export class Game extends Scene {
   private isMoving: boolean = false;
   private isTransitioning: boolean = false;
 
-  // Input Buffering & Move Queuing
+  // Input Buffering & Hold-to-Move Engine
+  private heldDirection: Direction | null = null;
+  private activeKeys: Set<string> = new Set();
   private queuedDirection: Direction | null = null;
   private queuedTimestamp: number = 0;
 
@@ -30,20 +32,13 @@ export class Game extends Scene {
 
   // 2.5D Diorama Architectural Elements
   private slabGfx: GameObjects.Graphics | null = null;
-  private cliffSprites: GameObjects.Image[] = [];
   private wallSprites: GameObjects.Image[] = [];
   private tunnelInterior: GameObjects.Image | null = null;
   private tunnelGlow: GameObjects.Arc | null = null;
   private tunnelLintel: GameObjects.Image | null = null;
 
-  // Grid & Floor Visuals
-  private gridContainer: GameObjects.Container | null = null;
-  private tileSprites: GameObjects.Image[][] = [];
-  private sheenSprite: GameObjects.Image | null = null;
-  private sheenMaskGfx: GameObjects.Graphics | null = null;
+  // Exit Threshold & Skid Shards
   private exitGlyph: GameObjects.Image | null = null;
-
-  // Player & Mirror Reflection
   private playerSprite: GameObjects.Image | null = null;
   private playerReflection: GameObjects.Image | null = null;
   private skidEmitter: GameObjects.Particles.ParticleEmitter | null = null;
@@ -69,22 +64,19 @@ export class Game extends Scene {
     this.stage = 1;
     this.isMoving = false;
     this.isTransitioning = false;
+
+    this.heldDirection = null;
+    this.activeKeys.clear();
     this.queuedDirection = null;
     this.queuedTimestamp = 0;
 
     this.slabGfx = null;
-    this.cliffSprites = [];
     this.wallSprites = [];
     this.tunnelInterior = null;
     this.tunnelGlow = null;
     this.tunnelLintel = null;
 
-    this.gridContainer = null;
-    this.tileSprites = [];
-    this.sheenSprite = null;
-    this.sheenMaskGfx = null;
     this.exitGlyph = null;
-
     this.playerSprite = null;
     this.playerReflection = null;
     this.skidEmitter = null;
@@ -114,60 +106,36 @@ export class Game extends Scene {
       snow.setDepth(0);
     }
 
-    // 2. Monolithic Glacial Base Slab Graphics (Depth 1)
+    // 2. Monolithic Glacial Base Slab & Unified Ice Sheet Graphics (Depth 1)
     this.slabGfx = this.add.graphics();
     this.slabGfx.setDepth(1);
 
-    // 3. 3D Front Extruded Cliff Face with Icicles (Depth 1)
-    this.createCliffFace();
-
-    // 4. Northern Stone Retaining Wall & Recessed Portal (Depth 2 & Depth 12)
+    // 3. Northern Stone Retaining Wall & Recessed Portal (Depth 2 & Depth 12)
     this.createNorthernArchitecture();
 
-    // 5. 9x9 Glassy Ice Tiles (Depth 3)
-    this.createGrid();
-
-    // 6. Floor Exit Glyph (Depth 4)
+    // 4. Floor Exit Threshold Glyph (Depth 4)
     this.createExitGlyph();
 
-    // 7. Dynamic Specular Light Sweep (Depth 5)
-    this.createSpecularSheen();
-
-    // 8. Kinetic Skid Particle Spray (Depth 8)
+    // 5. Kinetic Skid Particle Spray (Depth 8)
     this.createSkidEmitter();
 
-    // 9. Player & Inverted Reflection (Depth 9 & 10)
+    // 6. Player & Inverted Reflection (Depth 9 & 10)
     this.createPlayer();
 
-    // 10. Minimalist HUD (Depth 25)
+    // 7. Minimalist HUD (Depth 25)
     this.createHud();
 
-    // 11. Mobile On-Screen Controls (Depth 25)
+    // 8. Mobile On-Screen Controls (Depth 25)
     this.createMobileControls();
 
-    // 12. Input Listeners
+    // 9. Input Listeners
     this.setupInput();
 
-    // 13. Responsive Layout
+    // 10. Responsive Layout
     this.updateLayout(width, height);
     this.scale.on('resize', (gameSize: Structs.Size) => {
       this.updateLayout(gameSize.width, gameSize.height);
     });
-  }
-
-  private createCliffFace(): void {
-    this.cliffSprites = [];
-    for (let c = 0; c < GRID_COLS; c++) {
-      const key =
-        c === 0
-          ? 'cliff_face_left'
-          : c === GRID_COLS - 1
-            ? 'cliff_face_right'
-            : 'cliff_face_mid';
-      const cliff = this.add.image(0, 0, key);
-      cliff.setDepth(1);
-      this.cliffSprites.push(cliff);
-    }
   }
 
   private createNorthernArchitecture(): void {
@@ -196,13 +164,7 @@ export class Game extends Scene {
         // Doorway column has the tunnel lintel instead
         continue;
       }
-      const key =
-        c === 0
-          ? 'wall_tower_left'
-          : c === GRID_COLS - 1
-            ? 'wall_tower_right'
-            : 'wall_segment';
-      const wall = this.add.image(0, 0, key);
+      const wall = this.add.image(0, 0, 'wall_segment');
       wall.setDepth(11);
       this.wallSprites.push(wall);
     }
@@ -227,47 +189,6 @@ export class Game extends Scene {
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-  }
-
-  private createGrid(): void {
-    this.gridContainer = this.add.container(0, 0);
-    this.gridContainer.setDepth(3);
-    this.tileSprites = [];
-
-    for (let r = 0; r < GRID_ROWS; r++) {
-      const rowArr: GameObjects.Image[] = [];
-      for (let c = 0; c < GRID_COLS; c++) {
-        // Deterministic pseudo-random distribution across 4 crystal variants
-        const hash = (c * 17 + r * 31 + (c ^ r) * 7) % 100;
-        let variantKey = 'ice_tile_0';
-        if (hash < 20) {
-          variantKey = 'ice_tile_1';
-        } else if (hash < 35) {
-          variantKey = 'ice_tile_2';
-        } else if (hash < 50) {
-          variantKey = 'ice_tile_3';
-        }
-
-        const tile = this.add.image(0, 0, variantKey);
-        this.gridContainer.add(tile);
-        rowArr.push(tile);
-      }
-      this.tileSprites.push(rowArr);
-    }
-  }
-
-  private createSpecularSheen(): void {
-    if (this.textures.exists('sheen_band')) {
-      this.sheenSprite = this.add.image(0, 0, 'sheen_band');
-      this.sheenSprite.setDepth(5);
-      this.sheenSprite.setRotation(-0.6);
-      this.sheenSprite.setAlpha(0.28);
-      this.sheenSprite.setBlendMode('ADD');
-
-      this.sheenMaskGfx = this.make.graphics({ x: 0, y: 0 });
-      const mask = this.sheenMaskGfx.createGeometryMask();
-      this.sheenSprite.setMask(mask);
-    }
   }
 
   private createSkidEmitter(): void {
@@ -355,66 +276,93 @@ export class Game extends Scene {
       label: string,
       direction: Direction
     ): GameObjects.Container => {
-      const bg = this.add.circle(relX, relY, 20, 0x071a2e, 0.45);
-      bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
+      // Container positioned at exact button offset with centered hit area
+      const btnContainer = this.add.container(relX, relY);
+      btnContainer.setSize(48, 48);
+
+      const bg = this.add.circle(0, 0, 22, 0x071a2e, 0.65);
+      bg.setStrokeStyle(1.5, 0x38bdf8, 0.4);
 
       const text = this.add
-        .text(relX, relY, label, {
+        .text(0, 0, label, {
           fontFamily: 'system-ui, -apple-system, sans-serif',
-          fontSize: '15px',
+          fontSize: '16px',
           fontStyle: 'bold',
           color: '#e2e8f0',
         })
         .setOrigin(0.5);
 
-      const btnContainer = this.add.container(0, 0, [bg, text]);
-      btnContainer.setSize(40, 40);
+      btnContainer.add([bg, text]);
       btnContainer.setInteractive(
-        new Geom.Circle(relX, relY, 20),
+        new Geom.Circle(0, 0, 24),
         Geom.Circle.Contains
       );
 
       btnContainer.on('pointerdown', () => {
-        bg.setFillStyle(0x0284c7, 0.85);
-        bg.setStrokeStyle(2, 0x7dd3fc, 0.9);
+        bg.setFillStyle(0x0284c7, 0.9);
+        bg.setStrokeStyle(2, 0x7dd3fc, 0.95);
+        this.heldDirection = direction;
         this.handleMove(direction);
       });
 
-      btnContainer.on('pointerup', () => {
-        bg.setFillStyle(0x071a2e, 0.45);
-        bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
-      });
+      const resetBtn = (): void => {
+        bg.setFillStyle(0x071a2e, 0.65);
+        bg.setStrokeStyle(1.5, 0x38bdf8, 0.4);
+        if (this.heldDirection === direction) {
+          this.heldDirection = null;
+        }
+      };
 
-      btnContainer.on('pointerout', () => {
-        bg.setFillStyle(0x071a2e, 0.45);
-        bg.setStrokeStyle(1.5, 0x38bdf8, 0.35);
-      });
+      btnContainer.on('pointerup', resetBtn);
+      btnContainer.on('pointerout', resetBtn);
 
       return btnContainer;
     };
 
-    const upBtn = makeButton(0, -30, '▲', 'UP');
-    const downBtn = makeButton(0, 30, '▼', 'DOWN');
-    const leftBtn = makeButton(-40, 0, '◀', 'LEFT');
-    const rightBtn = makeButton(40, 0, '▶', 'RIGHT');
+    const upBtn = makeButton(0, -32, '▲', 'UP');
+    const downBtn = makeButton(0, 32, '▼', 'DOWN');
+    const leftBtn = makeButton(-44, 0, '◀', 'LEFT');
+    const rightBtn = makeButton(44, 0, '▶', 'RIGHT');
 
     this.dpadContainer.add([upBtn, downBtn, leftBtn, rightBtn]);
     this.dpadContainer.setDepth(25);
+  }
+
+  private keyToDirection(key: string): Direction | null {
+    if (key === 'ARROWUP' || key === 'W') return 'UP';
+    if (key === 'ARROWDOWN' || key === 'S') return 'DOWN';
+    if (key === 'ARROWLEFT' || key === 'A') return 'LEFT';
+    if (key === 'ARROWRIGHT' || key === 'D') return 'RIGHT';
+    return null;
+  }
+
+  private updateHeldDirectionFromActiveKeys(): void {
+    for (const key of this.activeKeys) {
+      const dir = this.keyToDirection(key);
+      if (dir) {
+        this.heldDirection = dir;
+        return;
+      }
+    }
+    this.heldDirection = null;
   }
 
   private setupInput(): void {
     if (this.input.keyboard) {
       this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
         const key = event.key.toUpperCase();
-        if (key === 'ARROWUP' || key === 'W') {
-          this.handleMove('UP');
-        } else if (key === 'ARROWDOWN' || key === 'S') {
-          this.handleMove('DOWN');
-        } else if (key === 'ARROWLEFT' || key === 'A') {
-          this.handleMove('LEFT');
-        } else if (key === 'ARROWRIGHT' || key === 'D') {
-          this.handleMove('RIGHT');
+        const dir = this.keyToDirection(key);
+        if (dir) {
+          this.activeKeys.add(key);
+          this.heldDirection = dir;
+          this.handleMove(dir);
         }
+      });
+
+      this.input.keyboard.on('keyup', (event: KeyboardEvent) => {
+        const key = event.key.toUpperCase();
+        this.activeKeys.delete(key);
+        this.updateHeldDirectionFromActiveKeys();
       });
     }
 
@@ -535,6 +483,16 @@ export class Game extends Scene {
   }
 
   private onSlideComplete(baseScale: number): void {
+    // 1. Check if a direction is currently held down (continuous hold-to-glide!)
+    if (this.heldDirection !== null) {
+      const nextResult = calculateMove(this.playerCoord, this.heldDirection);
+      if (nextResult.valid) {
+        this.executeMove(this.heldDirection);
+        return;
+      }
+    }
+
+    // 2. Check for a fresh queued input
     const now = this.time.now;
     const hasFreshQueue =
       this.queuedDirection !== null &&
@@ -552,7 +510,7 @@ export class Game extends Scene {
       }
     }
 
-    // No queued move (or blocked next move): play smooth settle bounce into idle
+    // No queued or held move (or blocked move): play smooth settle bounce into idle
     this.queuedDirection = null;
 
     if (this.playerSprite) {
@@ -586,6 +544,15 @@ export class Game extends Scene {
 
   private checkQueuedMove(): void {
     if (this.isMoving || this.isTransitioning) return;
+
+    if (this.heldDirection !== null) {
+      const nextResult = calculateMove(this.playerCoord, this.heldDirection);
+      if (nextResult.valid) {
+        this.executeMove(this.heldDirection);
+        return;
+      }
+    }
+
     const now = this.time.now;
     if (
       this.queuedDirection !== null &&
@@ -612,34 +579,14 @@ export class Game extends Scene {
     }
 
     this.skidEmitter.setAngle(sprayAngle);
-    this.skidEmitter.emitParticleAt(
-      this.playerSprite.x,
-      this.playerSprite.y + this.tileSize * 0.22,
-      7
-    );
+    this.skidEmitter.emitParticleAt(this.playerSprite.x, this.playerSprite.y, 7);
   }
 
-  private updateFacingTexture(direction: Direction): void {
-    this.playerFacing = direction;
-    let textureKey = 'wanderer_up';
-
-    if (direction === 'DOWN') {
-      textureKey = 'wanderer_down';
-    } else if (direction === 'LEFT') {
-      textureKey = 'wanderer_left';
-    } else if (direction === 'RIGHT') {
-      textureKey = 'wanderer_right';
-    }
-
-    if (this.playerSprite) {
-      this.playerSprite.setTexture(textureKey);
-    }
-    if (this.playerReflection) {
-      this.playerReflection.setTexture(textureKey);
-    }
-  }
-
-  private spawnSkateGroove(col: number, row: number, direction: Direction): void {
+  private spawnSkateGroove(
+    col: number,
+    row: number,
+    direction: Direction
+  ): void {
     const pos = gridToWorld(
       col,
       row,
@@ -723,9 +670,9 @@ export class Game extends Scene {
       this.tweens.add({
         targets: this.playerSprite,
         y: doorwayTargetY,
-        alpha: 0.1,
-        scale: (this.tileSize / 48) * 0.72,
-        duration: 200,
+        scaleX: (this.tileSize / 48) * 0.7,
+        scaleY: (this.tileSize / 48) * 0.7,
+        duration: 220,
         ease: 'Quad.easeIn',
       });
     }
@@ -733,119 +680,224 @@ export class Game extends Scene {
     if (this.playerReflection) {
       this.tweens.add({
         targets: this.playerReflection,
-        y: doorwayTargetY + this.tileSize * 0.12,
+        y: doorwayTargetY + this.tileSize * 0.2,
+        scaleX: (this.tileSize / 48) * 0.7,
+        scaleY: (this.tileSize / 48) * 0.45,
         alpha: 0,
-        scale: (this.tileSize / 48) * 0.5,
-        duration: 200,
+        duration: 220,
         ease: 'Quad.easeIn',
-        onComplete: () => {
-          // Camera icy flash & punch zoom
-          this.cameras.main.flash(200, 56, 189, 248);
-
-          // Update HUD
-          const stageStr = this.stage < 10 ? `0${this.stage}` : `${this.stage}`;
-          if (this.stageTitleText) {
-            this.stageTitleText.setText(`NARROW PATH NORTH • STAGE ${stageStr}`);
-          }
-
-          // Reset position to bottom row middle column (4, 8) facing UP
-          this.playerCoord = { col: START_COL, row: START_ROW };
-          this.updateFacingTexture('UP');
-
-          const spawnPos = gridToWorld(
-            START_COL,
-            START_ROW,
-            this.gridOriginX,
-            this.gridOriginY,
-            this.tileSize
-          );
-
-          const baseScale = (this.tileSize / 48) * 0.95;
-
-          if (this.playerSprite) {
-            this.playerSprite.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.45);
-            this.playerSprite.setAlpha(0);
-            this.playerSprite.setScale(baseScale);
-
-            this.tweens.add({
-              targets: this.playerSprite,
-              y: spawnPos.y,
-              alpha: 1,
-              duration: 190,
-              ease: 'Back.easeOut',
-              onComplete: () => {
-                this.isTransitioning = false;
-              },
-            });
-          } else {
-            this.isTransitioning = false;
-          }
-
-          if (this.playerReflection) {
-            this.playerReflection.setPosition(spawnPos.x, spawnPos.y + this.tileSize * 0.75);
-            this.playerReflection.setAlpha(0);
-            this.playerReflection.setScale(baseScale, baseScale * 0.65);
-
-            this.tweens.add({
-              targets: this.playerReflection,
-              y: spawnPos.y + this.tileSize * 0.28,
-              alpha: 0.28,
-              duration: 190,
-              ease: 'Back.easeOut',
-            });
-          }
-        },
       });
-    } else {
-      this.isTransitioning = false;
+    }
+
+    // Camera Fade Out & Respawn at (4, 8)
+    this.cameras.main.fadeOut(220, 4, 8, 16);
+    this.cameras.main.once('camerafadeoutcomplete', () => {
+        if (this.stageTitleText) {
+          this.stageTitleText.setText(
+            `NARROW PATH NORTH • STAGE ${String(this.stage).padStart(2, '0')}`
+          );
+        }
+
+        // Reset position to bottom row middle column (4, 8) facing UP
+        this.playerCoord = { col: START_COL, row: START_ROW };
+        this.updateFacingTexture('UP');
+
+        const spawnPos = gridToWorld(
+          this.playerCoord.col,
+          this.playerCoord.row,
+          this.gridOriginX,
+          this.gridOriginY,
+          this.tileSize
+        );
+
+        const baseScale = (this.tileSize / 48) * 0.95;
+
+        if (this.playerSprite) {
+          this.playerSprite.setPosition(spawnPos.x, spawnPos.y);
+          this.playerSprite.setAlpha(0);
+          this.playerSprite.setScale(baseScale);
+
+          this.tweens.add({
+            targets: this.playerSprite,
+            alpha: 1,
+            duration: 180,
+            ease: 'Linear',
+            onComplete: () => {
+              this.isMoving = false;
+              this.isTransitioning = false;
+            },
+          });
+        } else {
+          this.isMoving = false;
+          this.isTransitioning = false;
+        }
+
+        if (this.playerReflection) {
+          this.playerReflection.setPosition(
+            spawnPos.x,
+            spawnPos.y + this.tileSize * 0.28
+          );
+          this.playerReflection.setAlpha(0);
+          this.playerReflection.setScale(baseScale, baseScale * 0.65);
+
+          this.tweens.add({
+            targets: this.playerReflection,
+            alpha: 0.28,
+            duration: 180,
+            ease: 'Linear',
+          });
+        }
+
+        this.cameras.main.fadeIn(220, 4, 8, 16);
+      }
+    );
+  }
+
+  private updateFacingTexture(direction: Direction): void {
+    this.playerFacing = direction;
+    let textureKey = 'wanderer_up';
+
+    if (direction === 'DOWN') {
+      textureKey = 'wanderer_down';
+    } else if (direction === 'UP') {
+      textureKey = 'wanderer_up';
+    } else if (direction === 'RIGHT') {
+      textureKey = 'wanderer_right';
+    } else if (direction === 'LEFT') {
+      textureKey = 'wanderer_left';
+    }
+
+    if (this.playerSprite) {
+      this.playerSprite.setTexture(textureKey);
+    }
+    if (this.playerReflection) {
+      this.playerReflection.setTexture(textureKey);
     }
   }
 
   private updateLayout(width: number, height: number): void {
     this.cameras.resize(width, height);
 
-    // Calculate maximum available space for 9x9 grid + back wall + front cliff
-    const hudReservedHeight = 110;
-    const controlsReservedHeight = height < 600 ? 76 : 100;
-    const availableWidth = width - 24;
-    // Extra vertical buffer for 3D wall above and cliff below
-    const availableHeight = height - hudReservedHeight - controlsReservedHeight;
+    // Calculate maximum available space for 9x9 grid + back wall with dedicated control clearance
+    const hudReservedHeight = 90;
+    const controlsReservedHeight = 115;
+    const availableWidth = width - 28;
+    const availableHeight = height - hudReservedHeight - controlsReservedHeight - 16;
 
     const computedTile = Math.floor(
-      Math.min(availableWidth / GRID_COLS, availableHeight / (GRID_ROWS + 2.2))
+      Math.min(availableWidth / GRID_COLS, availableHeight / (GRID_ROWS + 1.1))
     );
 
     // Crisp tile boundaries
-    this.tileSize = Math.max(24, Math.min(54, computedTile));
+    this.tileSize = Math.max(22, Math.min(50, computedTile));
 
     const totalGridWidth = this.tileSize * GRID_COLS;
     const totalGridHeight = this.tileSize * GRID_ROWS;
 
     this.gridOriginX = Math.round((width - totalGridWidth) / 2);
     // Position grid to allow ample space for the northern back wall above row 0
-    this.gridOriginY = Math.round(hudReservedHeight * 0.8 + this.tileSize * 1.15);
+    this.gridOriginY = Math.round(hudReservedHeight * 0.75 + this.tileSize * 1.1);
 
-    // 1. Draw Monolithic Glacial Base Slab Pedestal (Depth 1)
+    // 1. Draw Unified Glacial Ice Sheet on Monolithic Base Slab (Depth 1)
     if (this.slabGfx) {
       this.slabGfx.clear();
+
       // Cavern shadow behind diorama
       this.slabGfx.fillStyle(0x010308, 0.85);
       this.slabGfx.fillRoundedRect(
         this.gridOriginX - 8,
-        this.gridOriginY - this.tileSize * 0.95,
+        this.gridOriginY - this.tileSize * 0.9,
         totalGridWidth + 16,
-        totalGridHeight + this.tileSize * 1.6,
+        totalGridHeight + this.tileSize * 0.9 + 12,
         14
       );
 
       // Deep frozen bedrock core
-      this.slabGfx.fillStyle(0x051322, 0.98);
+      this.slabGfx.fillStyle(0x030b16, 1);
       this.slabGfx.fillRoundedRect(
-        this.gridOriginX - 6,
-        this.gridOriginY - this.tileSize * 0.9,
-        totalGridWidth + 12,
-        totalGridHeight + this.tileSize * 1.5,
-        12
+        this.gridOriginX - 4,
+        this.gridOriginY - 4,
+        totalGridWidth + 8,
+        totalGridHeight + 8,
+        10
+      );
+
+      // Unified Glacial Lake Ice Sheet (Pure, seamless frozen expanse without individual tile squares)
+      this.slabGfx.fillStyle(0x071b30, 1);
+      this.slabGfx.fillRoundedRect(
+        this.gridOriginX,
+        this.gridOriginY,
+        totalGridWidth,
+        totalGridHeight,
+        8
+      );
+
+      // Subsurface crystalline depth gradient / light absorption
+      this.slabGfx.fillStyle(0x0d2847, 0.45);
+      this.slabGfx.fillRoundedRect(
+        this.gridOriginX + 2,
+        this.gridOriginY + 2,
+        totalGridWidth - 4,
+        totalGridHeight * 0.5,
+        6
+      );
+
+      // Natural organic sub-surface ice fissures (wide expansive lake cracks)
+      this.slabGfx.lineStyle(1.5, 0x7dd3fc, 0.16);
+      this.slabGfx.beginPath();
+      this.slabGfx.moveTo(this.gridOriginX + totalGridWidth * 0.15, this.gridOriginY + totalGridHeight * 0.75);
+      this.slabGfx.lineTo(this.gridOriginX + totalGridWidth * 0.35, this.gridOriginY + totalGridHeight * 0.45);
+      this.slabGfx.lineTo(this.gridOriginX + totalGridWidth * 0.6, this.gridOriginY + totalGridHeight * 0.35);
+      this.slabGfx.lineTo(this.gridOriginX + totalGridWidth * 0.85, this.gridOriginY + totalGridHeight * 0.18);
+      this.slabGfx.strokePath();
+
+      this.slabGfx.lineStyle(1, 0x38bdf8, 0.12);
+      this.slabGfx.beginPath();
+      this.slabGfx.moveTo(this.gridOriginX + totalGridWidth * 0.35, this.gridOriginY + totalGridHeight * 0.45);
+      this.slabGfx.lineTo(this.gridOriginX + totalGridWidth * 0.45, this.gridOriginY + totalGridHeight * 0.65);
+      this.slabGfx.moveTo(this.gridOriginX + totalGridWidth * 0.6, this.gridOriginY + totalGridHeight * 0.35);
+      this.slabGfx.lineTo(this.gridOriginX + totalGridWidth * 0.68, this.gridOriginY + totalGridHeight * 0.2);
+      this.slabGfx.strokePath();
+
+      // Trapped ancient micro-bubbles across the expanse
+      this.slabGfx.fillStyle(0x7dd3fc, 0.25);
+      const bubbleCoords = [
+        [0.2, 0.25], [0.28, 0.7], [0.55, 0.6], [0.72, 0.4], [0.82, 0.8],
+        [0.4, 0.85], [0.65, 0.15], [0.15, 0.5], [0.88, 0.3]
+      ];
+      for (const [bx, by] of bubbleCoords) {
+        if (bx !== undefined && by !== undefined) {
+          this.slabGfx.fillCircle(
+            this.gridOriginX + totalGridWidth * bx,
+            this.gridOriginY + totalGridHeight * by,
+            2
+          );
+        }
+      }
+
+      // Frosted crystal perimeter border
+      this.slabGfx.lineStyle(2, 0x38bdf8, 0.4);
+      this.slabGfx.strokeRoundedRect(
+        this.gridOriginX,
+        this.gridOriginY,
+        totalGridWidth,
+        totalGridHeight,
+        8
+      );
+
+      // Specular crystal edge reflection along top and left
+      this.slabGfx.lineStyle(1, 0xffffff, 0.45);
+      this.slabGfx.lineBetween(
+        this.gridOriginX + 8,
+        this.gridOriginY + 1,
+        this.gridOriginX + totalGridWidth - 8,
+        this.gridOriginY + 1
+      );
+      this.slabGfx.lineBetween(
+        this.gridOriginX + 1,
+        this.gridOriginY + 8,
+        this.gridOriginX + 1,
+        this.gridOriginY + totalGridHeight - 8
       );
     }
 
@@ -874,7 +926,7 @@ export class Game extends Scene {
           this.tunnelLintel.setScale(tileScale * 1.15, tileScale);
         }
       } else {
-        // Position stone wall segment / corner buttress tower
+        // Position stone wall segment
         const wallSeg = this.wallSprites[wallIndex];
         if (wallSeg) {
           wallSeg.setPosition(colX, wallY);
@@ -884,63 +936,7 @@ export class Game extends Scene {
       }
     }
 
-    // 3. Position 3D Front Cliff Face with Icicles below row 8
-    const cliffY = this.gridOriginY + totalGridHeight + this.tileSize * 0.28;
-    for (let c = 0; c < GRID_COLS; c++) {
-      const cliff = this.cliffSprites[c];
-      if (cliff) {
-        const colX = this.gridOriginX + (c + 0.5) * this.tileSize;
-        cliff.setPosition(colX, cliffY);
-        cliff.setScale(tileScale);
-      }
-    }
-
-    // 4. Update Specular Sheen Mask & Sweep Animation
-    if (this.sheenMaskGfx) {
-      this.sheenMaskGfx.clear();
-      this.sheenMaskGfx.fillStyle(0xffffff, 1);
-      this.sheenMaskGfx.fillRoundedRect(
-        this.gridOriginX,
-        this.gridOriginY,
-        totalGridWidth,
-        totalGridHeight,
-        4
-      );
-    }
-
-    if (this.sheenSprite) {
-      this.tweens.killTweensOf(this.sheenSprite);
-      this.sheenSprite.setPosition(this.gridOriginX - 100, this.gridOriginY - 100);
-      this.tweens.add({
-        targets: this.sheenSprite,
-        x: { from: this.gridOriginX - 120, to: this.gridOriginX + totalGridWidth + 140 },
-        y: { from: this.gridOriginY - 120, to: this.gridOriginY + totalGridHeight + 140 },
-        duration: 2200,
-        repeatDelay: 3200,
-        repeat: -1,
-        ease: 'Sine.easeInOut',
-      });
-    }
-
-    // 5. Position and scale 9x9 tiles (Depth 3)
-    for (let r = 0; r < GRID_ROWS; r++) {
-      for (let c = 0; c < GRID_COLS; c++) {
-        const tile = this.tileSprites[r]?.[c];
-        if (tile) {
-          const worldPos = gridToWorld(
-            c,
-            r,
-            this.gridOriginX,
-            this.gridOriginY,
-            this.tileSize
-          );
-          tile.setPosition(worldPos.x, worldPos.y);
-          tile.setScale(tileScale);
-        }
-      }
-    }
-
-    // 6. Position Exit Threshold Glyph on tile (4, 0)
+    // 3. Position Exit Threshold Glyph on tile (4, 0)
     const doorWorld = gridToWorld(
       DOOR_COL,
       DOOR_ROW,
@@ -954,7 +950,7 @@ export class Game extends Scene {
       this.exitGlyph.setScale(tileScale * 0.75);
     }
 
-    // 7. Position Player & Mirror Reflection
+    // 4. Position Player & Mirror Reflection
     const playerWorld = gridToWorld(
       this.playerCoord.col,
       this.playerCoord.row,
@@ -979,18 +975,17 @@ export class Game extends Scene {
       this.playerReflection.setScale(basePlayerScale, basePlayerScale * 0.65);
     }
 
-    // 8. HUD Position
+    // 5. HUD Position
     if (this.hudContainer) {
       this.hudContainer.setPosition(width / 2, 38);
     }
 
-    // 9. Position Minimalist D-Pad
+    // 6. Position Minimalist D-Pad (guaranteed dedicated clearance below the ice sheet)
     if (this.dpadContainer) {
-      const dpadY = Math.min(
-        height - 44,
-        cliffY + this.tileSize * 0.75
-      );
-      this.dpadContainer.setPosition(width / 2, dpadY);
+      const boardBottom = this.gridOriginY + totalGridHeight;
+      const remainingBottomSpace = height - boardBottom;
+      const dpadY = Math.round(boardBottom + remainingBottomSpace * 0.52);
+      this.dpadContainer.setPosition(width / 2, Math.max(boardBottom + 48, Math.min(height - 44, dpadY)));
       const dpadScale = Math.min(1, width / 440);
       this.dpadContainer.setScale(dpadScale);
     }
