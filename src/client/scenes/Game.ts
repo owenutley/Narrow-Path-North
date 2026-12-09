@@ -1,4 +1,4 @@
-import { Scene, GameObjects, Structs, Input } from 'phaser';
+import { Scene, GameObjects, Structs, Input, Math as PhaserMath } from 'phaser';
 import type { GridCoord, Direction } from '../game/types';
 import {
   GRID_COLS,
@@ -11,7 +11,7 @@ import {
   calculateMove,
 } from '../game/gridConfig';
 
-const BUFFER_WINDOW_MS = 260;
+const BUFFER_WINDOW_MS = 100;
 
 export class Game extends Scene {
   private playerCoord: GridCoord = { col: START_COL, row: START_ROW };
@@ -42,6 +42,7 @@ export class Game extends Scene {
   private playerSprite: GameObjects.Image | null = null;
   private playerReflection: GameObjects.Image | null = null;
   private skidEmitter: GameObjects.Particles.ParticleEmitter | null = null;
+  private skidSprayDirection: Direction = 'UP';
 
   // HUD Elements
   private hudContainer: GameObjects.Container | null = null;
@@ -78,6 +79,7 @@ export class Game extends Scene {
     this.playerSprite = null;
     this.playerReflection = null;
     this.skidEmitter = null;
+    this.skidSprayDirection = 'UP';
 
     this.hudContainer = null;
     this.stageTitleText = null;
@@ -191,7 +193,29 @@ export class Game extends Scene {
     if (this.textures.exists('ice_shard')) {
       this.skidEmitter = this.add.particles(0, 0, 'ice_shard', {
         lifespan: 240,
-        speed: { min: 40, max: 120 },
+        radial: false,
+        speedX: () => {
+          if (this.skidSprayDirection === 'LEFT') {
+            // Moving left -> spray right (+x) behind player
+            return PhaserMath.Between(40, 110);
+          } else if (this.skidSprayDirection === 'RIGHT') {
+            // Moving right -> spray left (-x) behind player
+            return PhaserMath.Between(-110, -40);
+          }
+          // Vertical movement -> slight lateral scatter
+          return PhaserMath.Between(-30, 30);
+        },
+        speedY: () => {
+          if (this.skidSprayDirection === 'UP') {
+            // Moving up -> spray down (+y) behind player
+            return PhaserMath.Between(40, 110);
+          } else if (this.skidSprayDirection === 'DOWN') {
+            // Moving down -> spray up (-y) behind player
+            return PhaserMath.Between(-110, -40);
+          }
+          // Horizontal movement -> slight vertical scatter
+          return PhaserMath.Between(-30, 30);
+        },
         scale: { start: 0.8, end: 0.1 },
         alpha: { start: 0.9, end: 0 },
         emitting: false,
@@ -269,6 +293,9 @@ export class Game extends Scene {
         if (this.heldDirection === direction) {
           this.heldDirection = null;
         }
+        if (this.queuedDirection === direction) {
+          this.queuedDirection = null;
+        }
       };
 
       bg.on('pointerup', resetBtn);
@@ -310,6 +337,10 @@ export class Game extends Scene {
         const key = event.key.toUpperCase();
         const dir = this.keyToDirection(key);
         if (dir) {
+          // Prevent OS typematic repeat events from spamming and re-queueing the held direction
+          if (event.repeat && this.heldDirection === dir) {
+            return;
+          }
           this.activeKeys.add(key);
           this.heldDirection = dir;
           this.handleMove(dir);
@@ -318,8 +349,14 @@ export class Game extends Scene {
 
       this.input.keyboard.on('keyup', (event: KeyboardEvent) => {
         const key = event.key.toUpperCase();
+        const dir = this.keyToDirection(key);
         this.activeKeys.delete(key);
         this.updateHeldDirectionFromActiveKeys();
+
+        // Release Flush: Immediately cancel any buffered move in the released direction
+        if (dir && this.queuedDirection === dir) {
+          this.queuedDirection = null;
+        }
       });
     }
 
@@ -350,9 +387,12 @@ export class Game extends Scene {
     }
 
     if (this.isMoving) {
-      // Buffer the move with fresh timestamp
-      this.queuedDirection = direction;
-      this.queuedTimestamp = this.time.now;
+      // Only buffer if it's a different direction (intent to turn a corner).
+      // Continuous sliding in the same direction is handled exclusively by heldDirection.
+      if (direction !== this.heldDirection) {
+        this.queuedDirection = direction;
+        this.queuedTimestamp = this.time.now;
+      }
       return;
     }
 
@@ -400,7 +440,7 @@ export class Game extends Scene {
     if (direction === 'LEFT') tiltAngle = -5;
     else if (direction === 'RIGHT') tiltAngle = 5;
 
-    const slideDuration = 100;
+    const slideDuration = 135;
 
     // Move Main Player
     if (this.playerSprite) {
@@ -476,7 +516,7 @@ export class Game extends Scene {
         scaleX: baseScale,
         scaleY: baseScale,
         angle: 0,
-        duration: 65,
+        duration: 75,
         ease: 'Back.easeOut',
         onComplete: () => {
           this.isMoving = false;
@@ -493,7 +533,7 @@ export class Game extends Scene {
         scaleX: baseScale,
         scaleY: baseScale * 0.65,
         angle: 0,
-        duration: 65,
+        duration: 75,
         ease: 'Back.easeOut',
       });
     }
@@ -524,18 +564,7 @@ export class Game extends Scene {
   private triggerSkidSpray(direction: Direction): void {
     if (!this.skidEmitter || !this.playerSprite) return;
 
-    let sprayAngle = 90;
-    if (direction === 'UP') {
-      sprayAngle = 90;
-    } else if (direction === 'DOWN') {
-      sprayAngle = 270;
-    } else if (direction === 'LEFT') {
-      sprayAngle = 0;
-    } else if (direction === 'RIGHT') {
-      sprayAngle = 180;
-    }
-
-    this.skidEmitter.setAngle(sprayAngle);
+    this.skidSprayDirection = direction;
     this.skidEmitter.emitParticleAt(this.playerSprite.x, this.playerSprite.y, 7);
   }
 
@@ -616,98 +645,118 @@ export class Game extends Scene {
 
   private advanceStage(): void {
     this.isTransitioning = true;
+    this.isMoving = true;
     this.queuedDirection = null;
+    this.heldDirection = null;
+    this.activeKeys.clear();
     this.stage += 1;
 
-    // Physical 3D Entrance: Walk upward directly *into* the tunnel
+    // Physical 3D Entrance: Walk upward directly into the tunnel
     // Passing underneath the arch lintel (Depth 12) which occludes the player (Depth 10)!
     const doorwayTargetY = this.gridOriginY - this.tileSize * 0.55;
+    const enterDuration = 200;
+
+    // Fade camera out simultaneously with doorway entry
+    this.cameras.main.fadeOut(enterDuration, 4, 8, 16);
 
     if (this.playerSprite) {
+      this.tweens.killTweensOf(this.playerSprite);
       this.tweens.add({
         targets: this.playerSprite,
         y: doorwayTargetY,
         scaleX: (this.tileSize / 48) * 0.7,
         scaleY: (this.tileSize / 48) * 0.7,
-        duration: 220,
+        duration: enterDuration,
         ease: 'Quad.easeIn',
       });
     }
 
     if (this.playerReflection) {
+      this.tweens.killTweensOf(this.playerReflection);
       this.tweens.add({
         targets: this.playerReflection,
         y: doorwayTargetY + this.tileSize * 0.2,
         scaleX: (this.tileSize / 48) * 0.7,
         scaleY: (this.tileSize / 48) * 0.45,
         alpha: 0,
-        duration: 220,
+        duration: enterDuration,
         ease: 'Quad.easeIn',
       });
     }
 
-    // Camera Fade Out & Respawn at (4, 8)
-    this.cameras.main.fadeOut(220, 4, 8, 16);
-    this.cameras.main.once('camerafadeoutcomplete', () => {
-        if (this.stageTitleText) {
-          this.stageTitleText.setText(
-            `NARROW PATH NORTH • STAGE ${String(this.stage).padStart(2, '0')}`
-          );
-        }
-
-        // Reset position to bottom row middle column (4, 8) facing UP
-        this.playerCoord = { col: START_COL, row: START_ROW };
-        this.updateFacingTexture('UP');
-
-        const spawnPos = gridToWorld(
-          this.playerCoord.col,
-          this.playerCoord.row,
-          this.gridOriginX,
-          this.gridOriginY,
-          this.tileSize
-        );
-
-        const baseScale = (this.tileSize / 48) * 0.95;
-
-        if (this.playerSprite) {
-          this.playerSprite.setPosition(spawnPos.x, spawnPos.y);
-          this.playerSprite.setAlpha(0);
-          this.playerSprite.setScale(baseScale);
-
-          this.tweens.add({
-            targets: this.playerSprite,
-            alpha: 1,
-            duration: 180,
-            ease: 'Linear',
-            onComplete: () => {
-              this.isMoving = false;
-              this.isTransitioning = false;
-            },
-          });
-        } else {
-          this.isMoving = false;
-          this.isTransitioning = false;
-        }
-
-        if (this.playerReflection) {
-          this.playerReflection.setPosition(
-            spawnPos.x,
-            spawnPos.y + this.tileSize * 0.28
-          );
-          this.playerReflection.setAlpha(0);
-          this.playerReflection.setScale(baseScale, baseScale * 0.65);
-
-          this.tweens.add({
-            targets: this.playerReflection,
-            alpha: 0.28,
-            duration: 180,
-            ease: 'Linear',
-          });
-        }
-
-        this.cameras.main.fadeIn(220, 4, 8, 16);
+    // Robust timer for stage transition: guarantees execution and kills entrance tweens
+    this.time.delayedCall(enterDuration + 20, () => {
+      // 1. Kill any lingering entrance tweens completely
+      if (this.playerSprite) {
+        this.tweens.killTweensOf(this.playerSprite);
       }
-    );
+      if (this.playerReflection) {
+        this.tweens.killTweensOf(this.playerReflection);
+      }
+
+      // 2. Update HUD stage title text
+      if (this.stageTitleText) {
+        this.stageTitleText.setText(
+          `NARROW PATH NORTH • STAGE ${String(this.stage).padStart(2, '0')}`
+        );
+      }
+
+      // 3. Reset position to bottom row middle column (4, 8) facing UP
+      this.playerCoord = { col: START_COL, row: START_ROW };
+      this.updateFacingTexture('UP');
+
+      const spawnPos = gridToWorld(
+        this.playerCoord.col,
+        this.playerCoord.row,
+        this.gridOriginX,
+        this.gridOriginY,
+        this.tileSize
+      );
+
+      const baseScale = (this.tileSize / 48) * 0.95;
+
+      // 4. Explicitly place character & reflection at bottom middle grid spawn
+      if (this.playerSprite) {
+        this.playerSprite.setPosition(spawnPos.x, spawnPos.y);
+        this.playerSprite.setAlpha(0);
+        this.playerSprite.setScale(baseScale);
+        this.playerSprite.setAngle(0);
+
+        this.tweens.add({
+          targets: this.playerSprite,
+          alpha: 1,
+          duration: 180,
+          ease: 'Linear',
+          onComplete: () => {
+            this.isMoving = false;
+            this.isTransitioning = false;
+          },
+        });
+      } else {
+        this.isMoving = false;
+        this.isTransitioning = false;
+      }
+
+      if (this.playerReflection) {
+        this.playerReflection.setPosition(
+          spawnPos.x,
+          spawnPos.y + this.tileSize * 0.28
+        );
+        this.playerReflection.setAlpha(0);
+        this.playerReflection.setScale(baseScale, baseScale * 0.65);
+        this.playerReflection.setAngle(0);
+
+        this.tweens.add({
+          targets: this.playerReflection,
+          alpha: 0.28,
+          duration: 180,
+          ease: 'Linear',
+        });
+      }
+
+      // 5. Fade camera back in smoothly to reveal the new stage
+      this.cameras.main.fadeIn(180, 4, 8, 16);
+    });
   }
 
   private updateFacingTexture(direction: Direction): void {
